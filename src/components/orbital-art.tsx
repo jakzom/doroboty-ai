@@ -9,17 +9,17 @@ const paths = [
 
 export function OrbitalArt({
   animated = false,
-  category,
+  categories,
 }: {
   animated?: boolean;
-  category?: string;
+  categories?: readonly string[];
 }) {
   const root = useRef<HTMLElement>(null);
   const elapsed = useRef(0);
   const id = useId();
   const [paused, setPaused] = useState(false);
   const routeClass = (name: string) =>
-    "orbit-route" + (category && name !== category ? " is-muted" : "");
+    "orbit-route" + (categories?.length && !categories.includes(name) ? " is-muted" : "");
 
   useEffect(() => {
     if (!animated || !root.current) return;

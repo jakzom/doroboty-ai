@@ -20,8 +20,19 @@ import { usePrototype } from "./store";
 const navigation = [
   { to: "/oferty", label: "Oferty" },
   { to: "/metodologia", label: "O DoRoboty.ai" },
-  { to: "/auth/sign-in?audience=employer&next=/app/oferty", label: "Panel rekrutera" },
 ];
+const panelNavigation = [
+  {
+    audience: "employer",
+    to: "/auth/sign-in?audience=employer&next=/app/oferty",
+    label: "Panel rekrutera",
+  },
+  {
+    audience: "candidate",
+    to: "/auth/sign-in?audience=candidate&next=/app/aplikacje",
+    label: "Panel aplikanta",
+  },
+] as const;
 
 export function Notice({ children }: { children: ReactNode }) {
   return (
@@ -70,6 +81,10 @@ export function Shell() {
   const { pathname, search } = useLocation();
   const workspace = pathname.startsWith("/app") && person;
   const [menuAt, setMenuAt] = useState<string | null>(null);
+  const [headerAt, setHeaderAt] = useState<string | null>(null);
+  const headerRoute = pathname + search;
+  const headerOpen = headerAt === headerRoute;
+  const headerToggle = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
   const lastPath = useRef(pathname);
   useEffect(() => {
@@ -109,7 +124,7 @@ export function Shell() {
     </>
   );
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="prototype-shell min-h-dvh bg-background text-foreground">
       <a
         href="#main"
         className="skip-link"
@@ -120,77 +135,155 @@ export function Shell() {
       >
         Przejdź do treści
       </a>
-      {workspace ? (
-        <div className="app-frame">
-          <div className="mobile-header">
-            <Link to="/" className="brand">
+      <header className="site-header">
+        <nav
+          aria-label="Główna nawigacja"
+          className={`orbital-container site-bar site-links ${headerOpen ? "site-menu-open" : ""}`}
+          onClick={(event) => {
+            if ((event.target as Element).closest("a")) {
+              setMenuAt(null);
+              setHeaderAt(null);
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && headerOpen) {
+              setHeaderAt(null);
+              headerToggle.current?.focus();
+            }
+          }}
+        >
+          <div className="site-primary-links">
+            <Link to="/" aria-label="DoRoboty.ai — strona główna" className="brand">
               <BrandMark />
             </Link>
             <Button
-              aria-label={menuAt === pathname ? "Zamknij menu" : "Otwórz menu"}
-              aria-expanded={menuAt === pathname}
-              aria-controls="workspace-nav"
-              variant="ghost"
-              size="icon"
-              onClick={() => setMenuAt(menuAt === pathname ? null : pathname)}
+              ref={headerToggle}
+              className="site-menu-toggle"
+              variant="outline"
+              aria-label={headerOpen ? "Zamknij menu główne" : "Otwórz menu główne"}
+              aria-expanded={headerOpen}
+              aria-controls="site-public-links site-panel-links"
+              onClick={() => setHeaderAt(headerOpen ? null : headerRoute)}
             >
-              {menuAt === pathname ? <X /> : <Menu />}
+              {headerOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />} Menu
             </Button>
+            <div id="site-public-links" className="site-public-links">
+              {navigation.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  aria-current={
+                    pathname === item.to || pathname.startsWith(item.to + "/") ? "page" : undefined
+                  }
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
           </div>
+          <div id="site-panel-links" className="site-panel-links">
+            {panelNavigation.map((item) => (
+              <Link
+                key={item.audience}
+                to={item.to}
+                aria-current={
+                  (
+                    workspace
+                      ? person.role === item.audience
+                      : pathname === "/auth/sign-in" &&
+                        new URLSearchParams(search).get("audience") === item.audience
+                  )
+                    ? "page"
+                    : undefined
+                }
+              >
+                {item.label}
+              </Link>
+            ))}
+            <Link
+              className="add-offer"
+              to={
+                person?.role === "employer"
+                  ? "/app/oferty/nowa"
+                  : "/auth/sign-in?audience=employer&next=/app/oferty/nowa"
+              }
+            >
+              Dodaj ofertę <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          </div>
+        </nav>
+      </header>
+      {workspace ? (
+        <div className="app-frame">
           <aside
             className={`sidebar ${menuAt === pathname ? "sidebar-open" : ""}`}
             onKeyDown={(e) => {
               if (e.key === "Escape") setMenuAt(null);
             }}
           >
-            <Link className="brand" to="/">
-              <BrandMark />
-            </Link>
-            <div className="workspace-label">
-              <span className="workspace-avatar">{person.name[0]}</span>
-              <div>
-                <strong>{person.name}</strong>
-                <span>{person.headline}</span>
+            <div className="sidebar-content">
+              <div className="workspace-label">
+                <span className="workspace-avatar">{person.name[0]}</span>
+                <div>
+                  <strong>{person.name}</strong>
+                  <span>{person.headline}</span>
+                </div>
               </div>
-            </div>
-            <nav id="workspace-nav" aria-label="Panel użytkownika">
-              {nav.map(([to, label, Icon]) => (
+              <nav id="workspace-nav" aria-label="Panel użytkownika">
+                {nav.map(([to, label, Icon]) => (
+                  <NavLink
+                    end={to === "/app"}
+                    key={to}
+                    to={to}
+                    onClick={() => setMenuAt(null)}
+                    className={({ isActive }) => `nav-link ${isActive ? "nav-active" : ""}`}
+                  >
+                    <Icon className="size-4" />
+                    {label}
+                  </NavLink>
+                ))}
                 <NavLink
-                  end={to === "/app"}
-                  key={to}
-                  to={to}
+                  to="/app/settings"
                   onClick={() => setMenuAt(null)}
                   className={({ isActive }) => `nav-link ${isActive ? "nav-active" : ""}`}
                 >
-                  <Icon className="size-4" />
-                  {label}
+                  <Settings className="size-4" />
+                  Ustawienia
                 </NavLink>
-              ))}
-              <NavLink
-                to="/app/settings"
-                onClick={() => setMenuAt(null)}
-                className={({ isActive }) => `nav-link ${isActive ? "nav-active" : ""}`}
-              >
-                <Settings className="size-4" />
-                Ustawienia
-              </NavLink>
-              <Link className="nav-link" to="/oferty">
-                Wszystkie oferty
-              </Link>
-              <Link className="nav-link" to="/auth/sign-in">
-                Zmień osobę
-              </Link>
-            </nav>
+                <Link className="nav-link" to="/oferty">
+                  Wszystkie oferty
+                </Link>
+                <Link className="nav-link" to="/auth/sign-in">
+                  Zmień osobę
+                </Link>
+              </nav>
+            </div>
           </aside>
           <div className="workspace">
             <div className="topbar">
-              <span>
-                {person.role === "candidate"
-                  ? "Strefa kandydata"
-                  : person.role === "employer"
-                    ? "Strefa pracodawcy"
-                    : "Case study"}
-              </span>
+              <div className="workspace-context">
+                <Button
+                  className="workspace-menu-toggle"
+                  aria-label={menuAt === pathname ? "Zamknij menu" : "Otwórz menu"}
+                  aria-expanded={menuAt === pathname}
+                  aria-controls="workspace-nav"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setMenuAt(menuAt === pathname ? null : pathname)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setMenuAt(null);
+                  }}
+                >
+                  {menuAt === pathname ? <X /> : <Menu />}
+                </Button>
+                <span className="workspace-role">
+                  {person.role === "candidate"
+                    ? "Strefa kandydata"
+                    : person.role === "employer"
+                      ? "Strefa pracodawcy"
+                      : "Case study"}
+                </span>
+              </div>
               <Link to="/auth/sign-in">{person.name}</Link>
             </div>
             <main id="main" ref={main} tabIndex={-1} className="main-content outline-none">
@@ -200,59 +293,6 @@ export function Shell() {
         </div>
       ) : (
         <>
-          <header className="site-header">
-            <div className="orbital-container site-bar">
-              <Link to="/" aria-label="DoRoboty.ai — strona główna" className="brand">
-                <BrandMark />
-              </Link>
-              <nav aria-label="Główna nawigacja" className="site-links">
-                {navigation.map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    aria-current={
-                      (
-                        item.to.startsWith("/auth")
-                          ? pathname === "/auth/sign-in" &&
-                            new URLSearchParams(search).get("audience") === "employer"
-                          : pathname === item.to || pathname.startsWith(item.to + "/")
-                      )
-                        ? "page"
-                        : undefined
-                    }
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-                {person ? (
-                  <div className="site-user-links">
-                    {person.role === "candidate" && (
-                      <>
-                        <NavLink to="/app/aplikacje">Aplikacje</NavLink>
-                        <NavLink to="/app/profil">Profil</NavLink>
-                      </>
-                    )}
-                    <NavLink to="/app">Moje konto</NavLink>
-                    <Link to="/auth/sign-in" aria-label="Zmień osobę">
-                      Zmień osobę
-                    </Link>
-                  </div>
-                ) : (
-                  <Link to="/auth/sign-in?audience=candidate">Wybierz osobę</Link>
-                )}
-              </nav>
-              <Link
-                className="add-offer"
-                to={
-                  person?.role === "employer"
-                    ? "/app/oferty/nowa"
-                    : "/auth/sign-in?audience=employer&next=/app/oferty/nowa"
-                }
-              >
-                Dodaj ofertę <ArrowUpRight size={16} aria-hidden="true" />
-              </Link>
-            </div>
-          </header>
           <main id="main" ref={main} tabIndex={-1} className="outline-none">
             {content}
           </main>
@@ -267,22 +307,9 @@ export function Shell() {
                   wpisać je do CV.
                 </p>
               </div>
-              <nav
-                aria-label="Stopka"
-                className="flex flex-wrap content-start gap-x-6 gap-y-3 text-sm text-muted-foreground sm:justify-end"
-              >
-                <Link to="/oferty">Oferty</Link>
-                <Link to="/metodologia">Metodologia</Link>
-                <Link to="/polityka-prywatnosci">Prywatność</Link>
-                <Link className="inline-flex items-center gap-1" to="/auth/sign-in">
-                  Strefa case <ArrowUpRight className="size-4" />
-                </Link>
-              </nav>
             </div>
             <div className="site-footer-bottom">
-              <div className="orbital-container">
-                © {new Date().getFullYear()} DoRoboty.ai — od Superhero.tech
-              </div>
+              <div className="orbital-container">© {new Date().getFullYear()} DoRoboty.ai</div>
             </div>
           </footer>
         </>

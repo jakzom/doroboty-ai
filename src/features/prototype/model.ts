@@ -4,6 +4,7 @@ import people from "./data/people.json" with { type: "json" };
 import type { JobWithCompany } from "@/features/jobs/types";
 import { applicationAnalysisSchema } from "./i02-chat-contract";
 import { hasPreparedI02Review, i02Example } from "./i02-example";
+import { legacyExample } from "./scenario-upgrade";
 
 const id = z
   .string()
@@ -113,6 +114,7 @@ const applicationSchema = z.object({
   companyId: id,
   jobTitle: shortText,
   candidateName: shortText,
+  profileHeadline: profileSchema.shape.headline.optional(),
   cv: text.min(20),
   answer: text.min(MIN_APPLICATION_ANSWER_LENGTH),
   sourceNotes: text,
@@ -262,43 +264,8 @@ export function initialState(): State {
     saved: [],
     drafts: [],
   });
-  const bob = state.people.find((x) => x.id === "candidate-marek")!;
-  const job = state.jobs[0];
-  state.applications.push({
-    id: "application-example",
-    candidateId: bob.id,
-    jobId: job.id,
-    companyId: job.companyId,
-    jobTitle: job.title,
-    candidateName: bob.name,
-    cv: bob.cv,
-    answer:
-      "Pracowałem nad automatyzacją obsługi zgłoszeń. Poprowadziłem badania z użytkownikami i wdrożenie, które skróciło czas odpowiedzi o 25%. Chętnie opowiem o decyzjach i ograniczeniach tego projektu.",
-    sourceNotes: "",
-    generatedAnswer: "",
-    score: bob.exampleScore,
-    summary: bob.exampleSummary,
-    stage: "submitted",
-    events: [{ stage: "submitted", at: "2026-11-02T09:00:00.000Z", note: "" }],
-  });
-  const { job: exampleJob, application: example } = i02Example;
-  state.jobs.push(jobSchema.parse(exampleJob));
-  state.applications.push({
-    id: example.id,
-    candidateId: example.candidateId,
-    companyId: exampleJob.companyId,
-    jobId: exampleJob.id,
-    jobTitle: exampleJob.title,
-    candidateName: example.candidateName,
-    cv: example.cv,
-    answer: example.answer,
-    sourceNotes: "",
-    generatedAnswer: "",
-    score: 0,
-    summary: example.summary,
-    stage: "submitted",
-    events: [{ stage: "submitted", at: example.submittedAt, note: "" }],
-  });
+  state.jobs.push(jobSchema.parse(i02Example.job));
+  state.applications.push(legacyExample());
   return stateSchema.parse(state);
 }
 export function publishedJobs(state: State): JobWithCompany[] {
@@ -368,6 +335,7 @@ export function transition(
         companyId: job.companyId,
         jobTitle: job.title,
         candidateName: p.name,
+        profileHeadline: p.headline,
         cv: p.cv,
         answer: action.answer,
         sourceNotes: action.notes,

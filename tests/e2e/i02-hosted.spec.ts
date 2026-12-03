@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { choose } from "./persona";
+import { useLegacyScenario } from "./legacy-scenario";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://posthog.test/**", (route) => route.fulfill({ json: {} }));
@@ -9,6 +10,7 @@ for (const width of [1280, 390]) {
   test(`hosted AI is public and preserves a rate-limited question at ${width}px`, async ({
     page,
   }) => {
+    await useLegacyScenario(page);
     await page.setViewportSize({ width, height: 900 });
     let limited = true;
     const questions: string[] = [];

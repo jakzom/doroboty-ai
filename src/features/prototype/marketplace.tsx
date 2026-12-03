@@ -1,8 +1,8 @@
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, type FormEvent } from "react";
 import { ArrowUpRight, Users, MapPin, BriefcaseBusiness, Bookmark } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Search, ArrowRight, Monitor, X } from "lucide-react";
+import { Search, ArrowRight, ChevronDown, Monitor, X } from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { ResponsivePanel } from "@/components/responsive-panel";
 import { SalaryFact } from "@/features/jobs/salary-fact";
@@ -14,95 +14,26 @@ import { JobFiltersForm } from "@/features/jobs/job-filters";
 import { JobPagination } from "@/features/jobs/job-pagination";
 import { JobDescription } from "@/features/jobs/job-description";
 import { filterJobs, parseJobFilters } from "@/features/jobs/filters";
-import { paginateJobs, jobListingHref } from "@/features/jobs/pagination";
+import { paginateJobs } from "@/features/jobs/pagination";
 import {
   categoryLabels,
   remoteLabels,
   seniorityLabels,
   contractLabels,
 } from "@/features/jobs/presentation";
-import type { JobWithCompany } from "@/features/jobs/types";
 import { usePrototype } from "./store";
 import { currentPerson, publishedJobs } from "./model";
 import { NotFound } from "./shell";
 import { cn } from "@/lib/utils";
 import { useConfiguredPostHog } from "@/lib/posthog-logger";
 
-function LocalMap({ jobs }: { jobs: JobWithCompany[] }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const job = jobs.find((x) => x.id === selected);
-  const located = jobs.filter((x) => x.coordinates);
-  const locationKey = (x: JobWithCompany) => x.locations[0].trim().toLocaleLowerCase("pl");
-  const markers = located.filter(
-    (x, index) => located.findIndex((other) => locationKey(other) === locationKey(x)) === index,
-  );
-  const locationCount = (x: JobWithCompany) =>
-    located.filter((other) => locationKey(other) === locationKey(x)).length;
-  return (
-    <div className="prototype-map-layout">
-      <div className="prototype-map" role="region" aria-label="Mapa ofert w Polsce">
-        <svg viewBox="0 0 600 520" aria-hidden="true">
-          <path
-            d="M140 45 220 65 320 40 375 60 440 50 505 150 480 240 520 335 440 420 355 435 310 480 230 435 150 445 90 350 70 260 95 160Z"
-            fill="var(--gui-surface-muted)"
-            stroke="var(--gui-edge)"
-            strokeWidth="2"
-          />
-        </svg>
-        {markers.map((x) => (
-          <Button
-            key={x.id}
-            className="prototype-map-pin"
-            size="icon-sm"
-            variant={selected === x.id ? "default" : "outline"}
-            style={{
-              left: `${((x.coordinates!.longitude - 14) / 11) * 80 + 10}%`,
-              top: `${((55 - x.coordinates!.latitude) / 6) * 80 + 10}%`,
-            }}
-            aria-label={`${x.locations.join(" / ")}: ${locationCount(x)} ofert`}
-            aria-pressed={selected === x.id}
-            onClick={() => setSelected(x.id)}
-          >
-            {locationCount(x) > 1 ? locationCount(x) : <MapPin />}
-          </Button>
-        ))}
-      </div>
-      <div className="prototype-panel">
-        {job ? (
-          <>
-            <h2>{job.title}</h2>
-            <p className="mt-3 text-sm text-muted-foreground">
-              Oferty w tej lokalizacji: {locationCount(job)}
-            </p>
-            <p className="my-3">
-              {job.company.name} · {job.locations.join(" / ")}
-            </p>
-            <Link to={`/oferty/${job.slug}`} className={buttonVariants({ variant: "outline" })}>
-              Zobacz rolę
-            </Link>
-          </>
-        ) : (
-          <p>Wybierz znacznik, aby zobaczyć ofertę.</p>
-        )}
-        <ul className="mt-5 space-y-3">
-          {jobs.map((x) => (
-            <li key={x.id}>
-              <Link className="text-[var(--gui-link)] underline" to={`/oferty/${x.slug}`}>
-                {x.title} · {x.company.name}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
 export function JobsPage() {
   const { state } = usePrototype();
   const posthog = useConfiguredPostHog();
   const person = currentPerson(state);
   const [params, setParams] = useSearchParams();
   const filters = parseJobFilters(Object.fromEntries(params));
+  const selectedCategories = filters.category ?? [];
   const chipButtons = useRef(new Map<string, HTMLButtonElement>());
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const pendingChipFocus = useRef<string | null>(null);
@@ -115,7 +46,6 @@ export function JobsPage() {
   const all = publishedJobs(state);
   const jobs = filterJobs(all, filters);
   const pagination = paginateJobs(jobs, filters.page);
-  const view = params.get("view") === "map" ? "map" : "list";
   const savedIds =
     person?.role === "candidate"
       ? new Set(state.saved.filter((x) => x.candidateId === person.id).map((x) => x.jobId))
@@ -136,7 +66,7 @@ export function JobsPage() {
     change(key, "");
   }
   function reset() {
-    setParams(view === "map" ? { view: "map" } : {});
+    setParams({});
   }
   function search(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -162,20 +92,17 @@ export function JobsPage() {
           <div className="pp-intro-grid">
             <div className="pp-intro-copy">
               <h1>
-                Dobra robota.
-                <br />
-                <span>Z AI w środku.</span>
+                Znajdź swoje miejsce <br />
+                <span>w świecie AI.</span>
               </h1>
               <p>
-                Dla ludzi, którzy tworzą, wdrażają i rozwijają AI.
-                <br />
-                Znajdź rolę, w której zrobisz coś dobrego.
+                Twórz rozwiązania, wykorzystuj AI lub prowadź zmianę. Znajdź rolę dla siebie albo
+                osobę do swojego zespołu.
               </p>
             </div>
-            <OrbitalArt animated category={filters.category} />
+            <OrbitalArt animated categories={selectedCategories} />
           </div>
           <div className="orbital-search-intro">
-            <span>Twój następny krok</span>
             <span>Znajdź ofertę dla siebie ↓</span>
           </div>
           <form
@@ -185,7 +112,7 @@ export function JobsPage() {
           >
             <label className="pp-search-field">
               <span>
-                <Search className="pp-icon" />
+                <Search className="pp-icon" aria-hidden="true" />
               </span>
               <span className="sr-only">Szukaj ofert</span>
               <input
@@ -198,20 +125,21 @@ export function JobsPage() {
             </label>
             <label className="pp-location-field">
               <span>
-                <MapPin className="pp-icon" />
+                <MapPin className="pp-icon" aria-hidden="true" />
               </span>
               <select
                 name="location"
                 aria-label="Lokalizacja"
                 defaultValue={filters.location ?? ""}
               >
-                <option value="">Cała Polska</option>
+                <option value="">Lokalizacja</option>
                 {[...new Set([...locations, ...(filters.location ? [filters.location] : [])])].map(
                   (x) => (
                     <option key={x}>{x}</option>
                   ),
                 )}
               </select>
+              <ChevronDown className="pp-location-chevron" aria-hidden="true" />
             </label>
             <Button type="submit" className="pp-search-submit">
               Szukaj <ArrowRight className="pp-icon" />
@@ -229,16 +157,30 @@ export function JobsPage() {
               <button
                 key={key}
                 data-category={key || undefined}
-                className={cn("pp-category-tab", (filters.category ?? "") === key && "pp-selected")}
-                aria-pressed={(filters.category ?? "") === key}
-                onClick={() => change("category", key)}
+                className={cn(
+                  "pp-category-tab",
+                  (key ? selectedCategories.includes(key) : !selectedCategories.length) &&
+                    "pp-selected",
+                )}
+                aria-pressed={key ? selectedCategories.includes(key) : !selectedCategories.length}
+                onClick={() =>
+                  change(
+                    "category",
+                    key
+                      ? (selectedCategories.includes(key)
+                          ? selectedCategories.filter((category) => category !== key)
+                          : [...selectedCategories, key]
+                        ).join(",")
+                      : "",
+                  )
+                }
               >
                 <span>
                   <b>{label}</b>
                   <small>{description}</small>
                 </span>
                 <span className="pp-category-count">
-                  {filterJobs(all, { ...filters, category: key || undefined }).length}
+                  {filterJobs(all, { ...filters, category: key ? [key] : undefined }).length}
                 </span>
               </button>
             ))}
@@ -247,13 +189,6 @@ export function JobsPage() {
             <fieldset className="orbital-facet">
               <legend>Lokalizacja</legend>
               <div>
-                <button
-                  type="button"
-                  aria-pressed={!filters.location}
-                  onClick={() => change("location", "")}
-                >
-                  Cała Polska
-                </button>
                 {locations.map((city) => (
                   <button
                     type="button"
@@ -302,23 +237,6 @@ export function JobsPage() {
               </h2>
               <span role="status">{jobs.length}</span>
             </div>
-            <div className="pp-results-controls">
-              <span className="pp-sort-label">Najnowsze</span>
-              <Link
-                className="pp-view-link"
-                aria-current={view === "list" ? "page" : undefined}
-                to={jobListingHref(filters)}
-              >
-                Lista
-              </Link>
-              <Link
-                className="pp-view-link"
-                aria-current={view === "map" ? "page" : undefined}
-                to={jobListingHref(filters, 1, "map")}
-              >
-                Mapa
-              </Link>
-            </div>
           </div>
           {Object.entries(filters).some(([k, v]) => k !== "page" && v) && (
             <div className="pp-active-filters">
@@ -344,18 +262,14 @@ export function JobsPage() {
             </div>
           )}
           {jobs.length ? (
-            view === "map" ? (
-              <LocalMap jobs={jobs} />
-            ) : (
-              <>
-                <div className="pp-job-list">
-                  {pagination.items.map((job) => (
-                    <JobCard key={job.id} job={job} saved={savedIds?.has(job.id)} />
-                  ))}
-                </div>
-                <JobPagination pagination={pagination} filters={filters} />
-              </>
-            )
+            <>
+              <div className="pp-job-list">
+                {pagination.items.map((job) => (
+                  <JobCard key={job.id} job={job} saved={savedIds?.has(job.id)} />
+                ))}
+              </div>
+              <JobPagination pagination={pagination} filters={filters} />
+            </>
           ) : (
             <div className="pp-empty-state">
               <span className="pp-empty-mark">

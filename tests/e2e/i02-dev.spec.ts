@@ -1,6 +1,7 @@
 import { storedScenario, seedRaw } from "./persistence";
 import { test, expect, type Page } from "@playwright/test";
-import { initialState } from "../../src/features/prototype/model";
+import { initialState } from "../fixtures/legacy-scenario";
+import { useLegacyScenario } from "./legacy-scenario";
 
 async function choose(page: Page, name: string) {
   await page.goto("/#/auth/sign-in");
@@ -32,13 +33,14 @@ test.beforeEach(async ({ page }) => {
 test("I02 chat is optional and keeps sourced conversation context through a retry", async ({
   page,
 }) => {
+  await useLegacyScenario(page);
   const path = "**/api/i02/chat";
   await page.route(path, (route) => route.fulfill({ json: { available: false } }));
   await choose(page, "Karolina Wiśniewska");
   await page.goto(i02Route);
   const chat = page.getByRole("button", { name: "Zapytaj AI", exact: true });
   await chat.click();
-  await expect(page.getByText("Czat AI jest niedostępny", { exact: false })).toBeVisible();
+  await expect(page.getByText("Czat AI jest teraz niedostępny.")).toBeVisible();
   await page.unroute(path);
   const requests: unknown[] = [];
   const reply = {
@@ -57,11 +59,16 @@ test("I02 chat is optional and keeps sourced conversation context through a retr
         json: requests.length === 1 ? reply : { claims: [], unknown: "Brak pomiaru jakości." },
       });
   });
-  await page.reload();
-  await chat.click();
+  await page.getByRole("button", { name: "Sprawdź ponownie" }).click();
   const question = page.getByRole("textbox", { name: "Pytanie do AI" });
   const send = page.getByRole("button", { name: "Wyślij pytanie" });
   const log = page.getByRole("log", { name: "Rozmowa o aplikacji" });
+  await page.getByRole("button", { name: "Własny wkład", exact: true }).click();
+  await expect(question).toBeFocused();
+  await expect(question).toHaveValue(
+    "Co kandydat opisuje jako swój własny wkład i za co odpowiadał?",
+  );
+  expect(requests).toHaveLength(0);
   await question.fill("Co zrobił kandydat?");
   await send.click();
   await expect(log).toContainText(reply.claims[0].text);
@@ -91,6 +98,7 @@ test("I02 chat is optional and keeps sourced conversation context through a retr
 test("I02 review and chat use the current application and keep recruiter drafts separate", async ({
   page,
 }) => {
+  await useLegacyScenario(page);
   const fixture = initialState();
   const candidate = fixture.people.find((person) => person.id === "candidate-anna")!;
   const job = fixture.jobs.find((item) => item.slug === "ai-product-manager")!;
@@ -119,7 +127,7 @@ test("I02 review and chat use the current application and keep recruiter drafts 
   await page.getByRole("link", { name: "Anna Kowalska", exact: true }).click();
   const applicationUrl = page.url();
   const applicationId = applicationUrl.split("/").at(-1);
-  const review = page.getByRole("region", { name: "Przejrzyj doświadczenie z AI" });
+  const review = page.getByRole("region", { name: "Przegląd doświadczenia" });
   const note = page.getByRole("textbox", { name: "Uzasadnienie", exact: true });
   const openReview = page.getByRole("button", {
     name: "Przejrzyj doświadczenie z AI",
@@ -128,7 +136,7 @@ test("I02 review and chat use the current application and keep recruiter drafts 
   await openReview.press("Enter");
   await expect(review).toContainText("Co kandydat opisuje jako swój własny wkład");
   await review.getByRole("button", { name: "Przejdź do odpowiedzi" }).press("Enter");
-  await expect(page.getByRole("heading", { name: "Przesłana aplikacja" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Dlaczego pasujesz do tej roli?" })).toBeFocused();
   await review.getByRole("button", { name: "Użyj pytania w czacie" }).press("Enter");
   const question = page.getByRole("textbox", { name: "Pytanie do AI" });
   const log = page.getByRole("log");
@@ -180,6 +188,7 @@ test("I02 review and chat use the current application and keep recruiter drafts 
 test("I02 analysis starts at submission, persists and lets the recruiter retry older applications", async ({
   page,
 }) => {
+  await useLegacyScenario(page);
   const result = {
     contribution: {
       requirement: "Masz za sobą prowadzenie produktu cyfrowego od discovery do wdrożenia.",
@@ -223,26 +232,30 @@ test("I02 analysis starts at submission, persists and lets the recruiter retry o
     await page.goto("/#/app/kandydaci");
     await page.getByRole("link", { name: "Anna Kowalska", exact: true }).click();
     const open = page.getByRole("button", { name: "Przejrzyj doświadczenie z AI", exact: true });
-    const review = page.getByRole("region", { name: "Przejrzyj doświadczenie z AI" });
+    const review = page.getByRole("region", { name: "Przegląd doświadczenia" });
     await open.click();
     await expect(review).toContainText("Trwa przygotowanie analizy zgłoszenia…");
     finishFirst();
     await expect(review).toContainText(result.contribution.claims[0].text);
-    await expect(review).toContainText(`Wymaganie. ${result.contribution.requirement}`);
+    await expect(review).toContainText(`Wymaganie z oferty. „${result.contribution.requirement}”`);
     await expect(review).toContainText(`Co wynika. ${result.contribution.claims[0].text}`);
     await expect(review).toContainText("Nieustalone. Nie wskazano dodatkowych braków");
     await review.getByText("Odpowiedź kandydata", { exact: true }).click();
     await expect(review.getByText(/Zaprojektowałam proces automatyzacji/)).toBeVisible();
     await review.getByRole("tab", { name: "Własny wkład" }).press("ArrowDown");
     await expect(review.getByRole("tab", { name: "Użycie w pracy" })).toBeFocused();
-    await expect(review).toContainText("Wymaganie. Nie udało się wskazać konkretnego wymagania");
+    await expect(review.getByRole("tabpanel", { name: "Użycie w pracy" })).not.toContainText(
+      /wymagani/i,
+    );
     await expect(review).toContainText(
       "Co wynika. Z dostępnych materiałów nie można wyciągnąć wniosku.",
     );
     await expect(review).toContainText(`Nieustalone. ${result.practice.unknown}`);
     await expect(review.getByRole("button", { name: "Dopytaj w czacie" })).toBeVisible();
     await review.getByRole("tab", { name: "Użycie w pracy" }).press("ArrowDown");
-    await expect(review).toContainText("Wymaganie. W zapisanej analizie nie ustalono wymagania");
+    await expect(review.getByRole("tabpanel", { name: "Ocena efektu" })).not.toContainText(
+      /wymagani/i,
+    );
     await expect(review).toContainText(`Nieustalone. ${result.impact.unknown}`);
     await page.reload();
     await open.click();
@@ -307,6 +320,7 @@ test("a timed-out chat preserves the question and note and can be retried", asyn
 test("a timed-out analysis releases the queue and can be retried after reload", async ({
   page,
 }) => {
+  await useLegacyScenario(page);
   let requests = 0;
   const result = {
     contribution: { claims: [], unknown: "Nie podano własnego wkładu." },
@@ -344,7 +358,7 @@ test("a timed-out analysis releases the queue and can be retried after reload", 
   await page.goto("/#/app/kandydaci/application-example");
   const open = page.getByRole("button", { name: "Przejrzyj doświadczenie z AI", exact: true });
   await open.click();
-  const review = page.getByRole("region", { name: "Przejrzyj doświadczenie z AI" });
+  const review = page.getByRole("region", { name: "Przegląd doświadczenia" });
   await expect(review).toContainText("Nie udało się przygotować analizy.");
   await review.getByRole("button", { name: "Ponów analizę", exact: true }).click();
   await expect(review).toContainText("Nie podano własnego wkładu.");

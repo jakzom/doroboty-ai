@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { analyzeI02Application, askI02Model } from "../../../server/i02-chat";
 import { i02Example } from "./i02-example";
 import { i02ChatRequestSchema } from "./i02-chat-contract";
-import { initialState, ownRecruiterNote, publishedJobs, transition } from "./model";
+import { ownRecruiterNote, publishedJobs, transition } from "./model";
+import { initialState } from "../../../tests/fixtures/legacy-scenario";
 import { parseState, serializeState } from "./storage";
 
 const applicationId = i02Example.application.id;

@@ -66,7 +66,7 @@ export type Job = {
 export type JobWithCompany = Job & { company: Company };
 
 export type JobFilters = {
-  category?: JobCategory;
+  category?: readonly JobCategory[];
   function?: JobFunction;
   remote?: RemoteStatus;
   seniority?: SeniorityLevel;

@@ -46,8 +46,13 @@ export function EmployerJobs() {
                     {job.title}
                   </Link>
                   <p className="mt-3 text-muted-foreground">
-                    {state.applications.filter((x) => x.jobId === job.id).length} aplikacji ·{" "}
-                    {job.publicationStatus === "published" ? "Opublikowana" : "Szkic"}
+                    <Link
+                      className="text-[var(--gui-link)] underline"
+                      to={`/app/kandydaci?oferta=${job.id}`}
+                    >
+                      Zgłoszenia ({state.applications.filter((x) => x.jobId === job.id).length})
+                    </Link>{" "}
+                    · {job.publicationStatus === "published" ? "Opublikowana" : "Szkic"}
                   </p>
                 </div>
                 {job.publicationStatus === "published" && (

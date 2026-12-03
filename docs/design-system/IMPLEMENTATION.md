@@ -6,7 +6,7 @@ Read the [project guide](README.md), [host component APIs](HOST-COMPONENTS.md), 
 
 | Area              | Source anatomy                                                                                      | Host owner                                                    |
 | ----------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Public navigation | Wordmark, common links, outlined add-offer action, mobile rows                                      | prototype/shell.tsx, public/brand-mark.tsx                    |
+| Global navigation | Wordmark, grouped public/role links, add-offer action, disclosure at <=850px on all routes          | prototype/shell.tsx, public/brand-mark.tsx                    |
 | Entry/editorial   | Syne entry, animated homepage atlas, static methodology atlas                                       | prototype/home.tsx, methodology.tsx, OrbitalArt               |
 | Listing           | Entry/atlas → search → category/location/mode → advanced → results                                  | prototype/marketplace.tsx, JobFilters, ResponsivePanel        |
 | Reusable result   | Category strip, complete Inter title, company, location before mode, plain pay, save/detail actions | JobCard, CompanyLogo, SalaryFact                              |
@@ -24,7 +24,7 @@ The existing success-only ConfettiBurst remains a host workflow extension: clean
 
 ## Functional invariants
 
-- Keep query/location drafts and applied URL filters distinct, with history/reset synchronization. Search stays outside the mobile advanced-filter dialog. Main facets remain visible. Preserve list/map, pagination, empty recovery and focus after chip removal.
+- Keep query/location drafts and applied URL filters distinct, with history/reset synchronization. Search stays outside the mobile advanced-filter dialog. Main facets remain visible. Preserve list, pagination, empty recovery and focus after chip removal.
 - Use Base UI focus containment/restoration, named dialogs, labels, roving tabs and native constraints. Desktop advanced filters use a disclosure; mobile uses the existing full-height dialog.
 - Keep category meanings separate from status, error and MatchScore. Disabled actions must remain disabled and readable; salary/tags remain facts.
 - Preserve persona simulation, ownership projections, local drafts/submissions, CV snapshots, notes and allowed stage transitions. Candidate history must not expose recruiter notes. Never replace domain state with source-example jobs.

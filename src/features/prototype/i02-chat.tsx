@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
   getI02Sources,
+  i02AnalysisCriteria,
   i02ChatPath,
   i02QuestionSchema,
   maxI02ChatHistory,
@@ -23,6 +24,8 @@ import {
 
 import { I02Evidence } from "./i02-evidence";
 import { fetchI02Json } from "./i02-client";
+
+const apiEnabled = import.meta.env.I02_API_ENABLED === "enabled";
 
 export function I02Chat({
   active,
@@ -41,8 +44,9 @@ export function I02Chat({
 }) {
   const posthog = useConfiguredPostHog();
   const [availability, setAvailability] = useState<"checking" | "ready" | "unavailable">(
-    import.meta.env.I02_API_ENABLED === "enabled" ? "checking" : "unavailable",
+    apiEnabled ? "checking" : "unavailable",
   );
+  const [availabilityAttempt, setAvailabilityAttempt] = useState(0);
   const [turns, setTurns] = useState<I02ChatTurn[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -52,7 +56,7 @@ export function I02Chat({
   const sources = getI02Sources(materials);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || !apiEnabled) return;
     const controller = new AbortController();
     async function checkAvailability() {
       try {
@@ -71,7 +75,7 @@ export function I02Chat({
     }
     void checkAvailability();
     return () => controller.abort();
-  }, [active]);
+  }, [active, availabilityAttempt]);
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -159,10 +163,31 @@ export function I02Chat({
       </div>
       {availability === "checking" && <p role="status">Sprawdzam dostępność czatu…</p>}
       {availability === "unavailable" && (
-        <p role="status">
-          Czat AI jest niedostępny w tej wersji. Kryteria i źródła możesz przejrzeć w panelu.
-        </p>
+        <div>
+          <p role="status">
+            {apiEnabled
+              ? "Czat AI jest teraz niedostępny."
+              : "Czat AI jest niedostępny w wersji offline."}
+          </p>
+          {apiEnabled && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setError("");
+                setAvailability("checking");
+                setAvailabilityAttempt((attempt) => attempt + 1);
+              }}
+            >
+              Sprawdź ponownie
+            </Button>
+          )}
+        </div>
       )}
+      <p className="record-caption">
+        AI pomaga odnaleźć informacje i luki w materiałach. Rozmowa pozostaje w tym widoku do
+        odświeżenia strony; ważne ustalenia zapisz we własnej notatce poniżej.
+      </p>
       <div role="log" aria-label="Rozmowa o aplikacji" className="i02-chat-log">
         {turns.map(({ question, reply }, index) => (
           <article key={index} className="i02-chat-turn">
@@ -178,6 +203,27 @@ export function I02Chat({
       </div>
       {availability === "ready" && (
         <form className="i02-chat-form" onSubmit={submit} noValidate>
+          <p className="record-caption">
+            Zacznij od pytania lub wpisz własne. Wybranie podpowiedzi tylko uzupełnia pole.
+          </p>
+          <div className="i02-chat-starters" aria-label="Przykładowe pytania">
+            {i02AnalysisCriteria.map((criterion) => (
+              <Button
+                key={criterion.id}
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onClick={() => {
+                  setQuestion(criterion.question);
+                  setError("");
+                  input.current?.focus();
+                }}
+              >
+                {criterion.label}
+              </Button>
+            ))}
+          </div>
           <label htmlFor={id}>Pytanie do AI</label>
           <p id={`${id}-help`} className="record-caption">
             {materials

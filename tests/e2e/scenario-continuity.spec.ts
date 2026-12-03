@@ -12,6 +12,10 @@ test("a downloaded scenario restores the submitted answer and invitation in a fr
   await choose(page, "Karolina Wiśniewska");
   await page.goto("/#/app/kandydaci");
   await page.getByRole("link", { name: "Anna Kowalska", exact: true }).click();
+  await expect(page.getByRole("tabpanel", { name: "Podsumowanie" })).toContainText(
+    "Product Manager · AI i automatyzacja",
+  );
+  await page.getByRole("tab", { name: "Odpowiedź", exact: true }).click();
   await expect(page.getByRole("tabpanel", { name: "Odpowiedź" })).toContainText(answer);
   await page.getByRole("button", { name: "W przeglądzie", exact: true }).click();
   await page.getByRole("button", { name: "Zaproszenie na rozmowę", exact: true }).click();

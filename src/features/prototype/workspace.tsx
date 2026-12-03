@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
-import { CheckCircle2, FileText } from "lucide-react";
+import { CheckCircle2, FileText, Search } from "lucide-react";
 import { ConfettiBurst, type ConfettiOrigin } from "@/components/confetti-burst";
 import { BackLink } from "@/components/back-link";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -10,11 +10,18 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { JobCard } from "@/features/jobs/job-card";
 import { ApplicationOfferPreview } from "@/features/jobs/application-offer-preview";
 import { usePrototype } from "./store";
-import { currentPerson, publishedJobs, stageLabels, MIN_APPLICATION_ANSWER_LENGTH } from "./model";
+import {
+  currentPerson,
+  publishedJobs,
+  stageLabels,
+  MIN_APPLICATION_ANSWER_LENGTH,
+  type Application,
+} from "./model";
 import { PageTitle, Empty, NotFound, Notice } from "./shell";
 import { CvAttachment } from "./cv-attachment";
 import { MatchScore } from "./match-score";
 import { isI02Application } from "./i02-example";
+import { legacyExample } from "./scenario-upgrade";
 import { RecruitingApplication } from "./recruiting-application";
 import { CandidateApplication } from "./candidate-application";
 import { useConfiguredPostHog, usePrototypeLogs } from "@/lib/posthog-logger";
@@ -441,14 +448,80 @@ export function ApplicationsPage({ employer = false }: { employer?: boolean }) {
   const { state } = usePrototype();
   const person = currentPerson(state)!;
   const [query, setQuery] = useState("");
-  const [params] = useSearchParams();
-  const applications = state.applications.filter(
-    (x) =>
-      (employer ? x.companyId === person.companyId : x.candidateId === person.id) &&
-      `${x.candidateName} ${x.jobTitle}`
-        .toLocaleLowerCase("pl")
-        .includes(query.toLocaleLowerCase("pl")),
+  const [params, setParams] = useSearchParams();
+  const jobs = employer
+    ? state.jobs
+        .filter((job) => job.companyId === person.companyId)
+        .sort((a, b) => a.title.localeCompare(b.title, "pl"))
+    : [];
+  const titles = new Set<string>();
+  const repeatedTitles = new Set<string>();
+  for (const job of jobs) {
+    if (titles.has(job.title)) repeatedTitles.add(job.title);
+    titles.add(job.title);
+  }
+  const offerLabel = (job: (typeof jobs)[number]) =>
+    repeatedTitles.has(job.title) ? `${job.title} · ${job.slug}` : job.title;
+  const selectedJob = jobs.find((job) => job.id === params.get("oferta"));
+  const alphabetical = params.get("sort") === "az";
+  const search = query.trim().toLocaleLowerCase("pl");
+  const applications = state.applications.filter((application) =>
+    employer ? application.companyId === person.companyId : application.candidateId === person.id,
   );
+  const byJob = new Map<string, Application[]>();
+  for (const application of applications) {
+    const group = byJob.get(application.jobId);
+    if (group) group.push(application);
+    else byJob.set(application.jobId, [application]);
+  }
+  function changeFilter(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next);
+  }
+  const matchesSearch = (a: Application) =>
+    `${a.candidateName} ${a.jobTitle}`.toLocaleLowerCase("pl").includes(search);
+  const groups = (selectedJob ? [selectedJob] : jobs)
+    .map((job) => {
+      const rows = (byJob.get(job.id) ?? []).filter(
+        (a) => matchesSearch(a) || job.title.toLocaleLowerCase("pl").includes(search),
+      );
+      rows.sort((a, b) =>
+        alphabetical
+          ? a.candidateName.localeCompare(b.candidateName, "pl")
+          : Date.parse(b.events[0].at) - Date.parse(a.events[0].at),
+      );
+      return { job, rows };
+    })
+    .filter(({ rows }) => rows.length);
+  const visibleApplications = applications.filter(matchesSearch);
+  function applicationCard(a: Application, groupTitle?: string) {
+    const listSearch = employer && (selectedJob || alphabetical) ? `?${params}` : "";
+    return (
+      <article className="prototype-panel" key={a.id}>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <Link
+              className="break-words text-xl font-semibold text-[var(--gui-link)]"
+              to={`${employer ? "/app/kandydaci" : "/app/aplikacje"}/${a.id}${listSearch}`}
+            >
+              {employer ? a.candidateName : a.jobTitle}
+              {employer && isI02Application(a) && <span className="sr-only"> · {a.jobTitle}</span>}
+            </Link>
+            {(!employer || groupTitle !== a.jobTitle) && (
+              <p className="mt-2 break-words text-muted-foreground">
+                {employer ? a.jobTitle : state.companies.find((x) => x.id === a.companyId)?.name}
+              </p>
+            )}
+            <p className="mt-2">{stageLabels[a.stage]}</p>
+          </div>
+          <MatchScore score={a.score} />
+        </div>
+        {employer && <p className="mt-4 break-words text-muted-foreground">{a.summary}</p>}
+      </article>
+    );
+  }
   return (
     <>
       <PageTitle>{employer ? "Kandydaci" : "Moje aplikacje"}</PageTitle>
@@ -457,44 +530,84 @@ export function ApplicationsPage({ employer = false }: { employer?: boolean }) {
           <CheckCircle2 className="inline size-5" /> Aplikacja została wysłana.
         </Notice>
       )}
-      <Field label={employer ? "Szukaj kandydata lub oferty" : "Szukaj oferty"}>
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} />
-      </Field>
-      <div className="mt-6 space-y-4">
-        {applications.length ? (
-          applications.map((a) => (
-            <article className="prototype-panel" key={a.id}>
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <Link
-                    className="text-xl font-semibold text-[var(--gui-link)]"
-                    to={`${employer ? "/app/kandydaci" : "/app/aplikacje"}/${a.id}`}
-                  >
-                    {employer ? a.candidateName : a.jobTitle}
-                    {employer && isI02Application(a) && (
-                      <span className="sr-only"> · {a.jobTitle}</span>
-                    )}
-                  </Link>
-                  <p className="my-3 text-muted-foreground">
-                    {employer
-                      ? a.jobTitle
-                      : state.companies.find((x) => x.id === a.companyId)?.name}
-                  </p>
-                  <p>{stageLabels[a.stage]}</p>
-                </div>
-                {isI02Application(a) ? (
-                  <span className="record-fictional">Fikcyjny przykład</span>
-                ) : (
-                  <MatchScore score={a.score} />
-                )}
-              </div>
-              {employer && <p className="mt-4 text-muted-foreground">{a.summary}</p>}
-            </article>
-          ))
-        ) : (
-          <Empty>Brak aplikacji spełniających kryteria.</Empty>
+      <p className="record-caption mb-5">
+        Match Score to przygotowany wynik scenariusza. Pomaga porównać przykłady; nie jest oceną
+        kompetencji ani rekomendacją zatrudnienia.
+      </p>
+      <div
+        className={employer ? "candidate-list-filters" : undefined}
+        role={employer ? "group" : undefined}
+        aria-label={employer ? "Filtry kandydatów" : undefined}
+      >
+        {employer && (
+          <Field label="Oferta pracy">
+            <select
+              className="native-select"
+              value={selectedJob?.id ?? ""}
+              onChange={(e) => changeFilter("oferta", e.target.value)}
+            >
+              <option value="">Wszystkie oferty</option>
+              {jobs.map((job) => (
+                <option key={job.id} value={job.id}>
+                  {offerLabel(job)} ({byJob.get(job.id)?.length ?? 0})
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label={employer ? "Wyszukaj" : "Szukaj oferty"}>
+          <span className={employer ? "candidate-search-control" : undefined}>
+            {employer && <Search size={18} aria-hidden="true" />}
+            <Input
+              placeholder={employer ? "Imię, nazwisko lub oferta" : undefined}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </span>
+        </Field>
+        {employer && (
+          <Field label="Sortuj zgłoszenia">
+            <select
+              className="native-select"
+              value={alphabetical ? "az" : ""}
+              onChange={(e) => changeFilter("sort", e.target.value)}
+            >
+              <option value="">Od najnowszych</option>
+              <option value="az">Alfabetycznie (A–Z)</option>
+            </select>
+          </Field>
         )}
       </div>
+      {employer ? (
+        <div className="mt-6 space-y-8">
+          {groups.map(({ job, rows }) => (
+            <section key={job.id} aria-labelledby={`offer-group-${job.id}`} className="space-y-3">
+              <h2 id={`offer-group-${job.id}`} className="break-words text-xl font-semibold">
+                {offerLabel(job)}{" "}
+                <span className="text-sm text-muted-foreground">({rows.length})</span>
+              </h2>
+              {rows.map((a) => applicationCard(a, job.title))}
+            </section>
+          ))}
+          {!groups.length && (
+            <Empty>
+              {search
+                ? "Brak zgłoszeń pasujących do wyszukiwania."
+                : selectedJob
+                  ? "Na tę ofertę nie wpłynęły jeszcze zgłoszenia."
+                  : "Nie masz jeszcze zgłoszeń."}
+            </Empty>
+          )}
+        </div>
+      ) : (
+        <div className="mt-6 space-y-4">
+          {visibleApplications.length ? (
+            visibleApplications.map((a) => applicationCard(a))
+          ) : (
+            <Empty>Brak aplikacji spełniających kryteria.</Empty>
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -506,6 +619,22 @@ export function ApplicationDetail({ employer = false }: { employer?: boolean }) 
     (x) =>
       x.id === id && (employer ? x.companyId === person.companyId : x.candidateId === person.id),
   );
+  if (!application && id === "application-i02") {
+    const example = legacyExample();
+    const replacement = state.applications.find(
+      (item) =>
+        item.candidateId === example.candidateId &&
+        item.jobId === example.jobId &&
+        (employer ? item.companyId === person.companyId : item.candidateId === person.id),
+    );
+    if (replacement)
+      return (
+        <Navigate
+          replace
+          to={`${employer ? "/app/kandydaci" : "/app/aplikacje"}/${replacement.id}`}
+        />
+      );
+  }
   if (!application) return <NotFound />;
   if (employer)
     return (

@@ -2,7 +2,8 @@ import { DATABASE_NAME, SCENARIO_STORE } from "../../src/features/prototype/brow
 import { storedRaw, storedScenario, seedRaw } from "./persistence";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { initialState } from "../../src/features/prototype/model";
+import { initialState } from "../fixtures/legacy-scenario";
+import { useLegacyScenario } from "./legacy-scenario";
 import { STORAGE_KEY } from "../../src/features/prototype/storage";
 import { readFile } from "node:fs/promises";
 import { choose, application } from "./persona";
@@ -89,7 +90,7 @@ test("published job → saved offer/draft → submitted application → employer
   });
   page.on("pageerror", (e) => errors.push(e.message));
   await choose(page, "Karolina Wiśniewska");
-  await page.getByRole("link", { name: "Dodaj ofertę", exact: true }).click();
+  await page.locator("main").getByRole("link", { name: "Dodaj ofertę", exact: true }).click();
   await page.getByLabel("Nazwa stanowiska").fill("Product Designer do automatyzacji");
   await page
     .getByLabel("Brief — kogo szukasz i do jakiego zadania?")
@@ -136,7 +137,7 @@ test("published job → saved offer/draft → submitted application → employer
   await page.getByRole("link", { name: "Kandydaci", exact: true }).click();
   await page.getByRole("link", { name: "Anna Kowalska", exact: true }).click();
   await page
-    .getByLabel("Notatka rekrutacyjna (widoczna pracodawcy)")
+    .getByRole("textbox", { name: "Uzasadnienie", exact: true })
     .fill("Notatka pracodawcy — tylko panel firmy.");
   await page.getByRole("button", { name: "W przeglądzie", exact: true }).click();
   for (const label of ["Zaproszenie na rozmowę", "Pierwsza rozmowa odbyta", "Kolejny etap"])
@@ -156,6 +157,7 @@ test("published job → saved offer/draft → submitted application → employer
 });
 
 test("another company cannot see or change a candidate application", async ({ page }) => {
+  await useLegacyScenario(page);
   await choose(page, "Tomasz Zieliński");
   await page.goto("/#/app/kandydaci");
   await expect(page.getByRole("link", { name: "Marek Nowak", exact: true })).toHaveCount(0);
@@ -240,7 +242,7 @@ test("storage denial keeps the app usable and offers export", async ({ page }) =
   await page.goto("/#/app/profil");
   await expect(page.getByLabel("Imię i nazwisko")).toHaveValue("Anna Kowalska");
 });
-test("map, hash deep links and unknown records work without external requests", async ({
+test("legacy map URLs show the listing and job deep links work without external requests", async ({
   page,
 }) => {
   const external: string[] = [];
@@ -248,12 +250,9 @@ test("map, hash deep links and unknown records work without external requests", 
     if (r.url().startsWith("https://")) external.push(r.url());
   });
   await page.goto("/#/oferty?view=map");
-  await page
-    .getByRole("region", { name: "Mapa ofert w Polsce" })
-    .getByRole("button")
-    .first()
-    .click();
-  await page.getByRole("link", { name: "Zobacz rolę", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Mapa ofert w Polsce" })).toHaveCount(0);
+  await expect(page.locator(".pp-job-card")).toHaveCount(6);
+  await page.locator(".pp-job-title a").first().click();
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.screenshot({ path: "artifacts/job-desktop.png", fullPage: true });
@@ -267,12 +266,12 @@ test("mobile navigation, light-only appearance and keyboard person selection", a
   const anna = page.getByRole("button", { name: "Wejdź jako Anna Kowalska", exact: true });
   await anna.focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Otwórz menu" }).click();
+  await page.getByRole("button", { name: "Otwórz menu", exact: true }).click();
   await page.getByRole("link", { name: "Profil", exact: true }).click();
   await expect(page.getByLabel("Imię i nazwisko")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: "artifacts/profile-mobile.png", fullPage: true });
-  await page.getByRole("button", { name: "Otwórz menu" }).click();
+  await page.getByRole("button", { name: "Otwórz menu", exact: true }).click();
   await page.getByRole("link", { name: "Ustawienia", exact: true }).click();
   await page.emulateMedia({ colorScheme: "dark" });
   await page.reload();
@@ -290,15 +289,36 @@ test("core screens have no serious accessibility violations", async ({ page }) =
   await page.goto("/#/app/profil");
   results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(results.violations).toEqual([]);
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  await page.goto("/#/app/settings");
+  const importButton = page.getByRole("button", { name: "Importuj dane", exact: true });
+  await expect(importButton).toBeVisible();
+  await Promise.all([page.waitForEvent("filechooser"), importButton.press("Enter")]);
+  results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations).toEqual([]);
+  await page.getByRole("button", { name: "Resetuj scenariusz", exact: true }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCSS("opacity", "1");
+  results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations).toEqual([]);
+  await page.getByRole("button", { name: "Anuluj", exact: true }).click();
+  expect(consoleErrors.filter((message) => message.includes("Base UI"))).toEqual([]);
 });
 
 test("public home and filters reflow at 320px with no external requests", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Praca dla ludzi");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Znajdź swoje miejsce w świecie AI.",
+  );
   await page.screenshot({ path: "artifacts/home-desktop.png", fullPage: true });
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto("/#/oferty");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: "artifacts/home-mobile.png" });
+  await page.getByRole("link", { name: "Zobacz oferty", exact: true }).click();
+  await expect(page).toHaveURL(/#\/oferty$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: "artifacts/jobs-mobile.png", fullPage: true });
 });
@@ -469,8 +489,8 @@ test("Orbital offer keeps desktop conditions/actions and places them before mobi
   expect(applyBox!.x).toBeGreaterThan(descriptionBox!.x + descriptionBox!.width);
   await page.screenshot({ path: "artifacts/original-job-layout-desktop.png", fullPage: true });
   const nav = page.getByRole("navigation", { name: "Główna nawigacja" });
-  await expect(nav.getByRole("link", { name: "Aplikacje", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Profil", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Panel aplikanta", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Panel rekrutera", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect((await facts.boundingBox())!.y).toBeLessThan((await description.boundingBox())!.y);
@@ -506,7 +526,9 @@ test("restored company and public navigation keep their structure across screen 
   }
   await page.goto("/#/oferty");
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Dobra robota.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Znajdź swoje miejsce w świecie AI.",
+  );
   await expect(page.getByRole("textbox", { name: "Szukaj ofert", exact: true })).toBeVisible();
   await expect(page.locator("[data-job-page-summary]")).toHaveText("Oferty 1–6 z 6");
   await page.screenshot({ path: "artifacts/original-list-layout-desktop.png", fullPage: true });
@@ -536,6 +558,91 @@ test("mobile search stays visible and filter dialog restores focus", async ({ pa
   await expect(page).toHaveURL(/#\/oferty$/);
   await page.goBack();
   await expect(input).toHaveValue("Product");
+});
+
+test("multiple category toggles preserve results, orbits and location layout", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/#/oferty");
+  const build = page.getByRole("button", { name: /^Build ·/ });
+  const apply = page.getByRole("button", { name: /^Apply ·/ });
+  const lead = page.getByRole("button", { name: /^Lead ·/ });
+  const all = page.getByRole("button", { name: /Wszystkie oferty/ });
+  const location = page.getByRole("combobox", { name: "Lokalizacja", exact: true });
+  const cardCategories = () =>
+    page
+      .locator(".pp-job-card")
+      .evaluateAll((cards) =>
+        [...new Set(cards.map((card) => card.getAttribute("data-category")))].sort(),
+      );
+  const route = (category: string) => page.locator(`[data-metro-route="${category}"]`).first();
+  await build.click();
+  await apply.press("Space");
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await expect(apply).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(cardCategories).toEqual(["apply", "build"]);
+  await expect(route("build")).toHaveCSS("opacity", "1");
+  await expect(route("apply")).toHaveCSS("opacity", "1");
+  await expect(route("lead")).toHaveCSS("opacity", "0.12");
+  await page.reload();
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await expect(apply).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(cardCategories).toEqual(["apply", "build"]);
+  await lead.click();
+  await expect.poll(cardCategories).toEqual(["apply", "build", "lead"]);
+  await expect(lead).toHaveAttribute("aria-pressed", "true");
+  await build.click();
+  await expect(build).toHaveAttribute("aria-pressed", "false");
+  await expect(apply).toHaveAttribute("aria-pressed", "true");
+  await expect(lead).toHaveAttribute("aria-pressed", "true");
+  await expect(route("build")).toHaveCSS("opacity", "0.12");
+  await page.goBack();
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await page.goForward();
+  await expect(build).toHaveAttribute("aria-pressed", "false");
+  await location.selectOption("Warszawa");
+  await page.getByRole("button", { name: "Szukaj", exact: true }).click();
+  await expect(apply).toHaveAttribute("aria-pressed", "true");
+  await expect(lead).toHaveAttribute("aria-pressed", "true");
+  await expect(location).toHaveValue("Warszawa");
+  await expect(page.getByRole("button", { name: "Cała Polska", exact: true })).toHaveCount(0);
+  await expect(location.getByRole("option", { name: "Cała Polska" })).toHaveCount(0);
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const icon = await page.locator(".pp-location-field > span svg").boundingBox();
+    const field = await location.boundingBox();
+    expect(icon!.x + icon!.width + 5).toBeLessThanOrEqual(field!.x);
+    const locationControl = page.locator(".pp-location-field");
+    const searchControl = page.locator(".pp-search-field");
+    const submit = page.getByRole("button", { name: "Szukaj", exact: true });
+    await location.focus();
+    await expect(locationControl).toHaveCSS("outline-width", "2px");
+    await expect(location).toHaveCSS("appearance", "none");
+    const locationBox = (await locationControl.boundingBox())!;
+    const submitBox = (await submit.boundingBox())!;
+    expect(locationBox.height).toBe(submitBox.height);
+    expect((await searchControl.boundingBox())!.height).toBe(submitBox.height);
+    expect(locationBox.y).toBe(submitBox.y);
+    expect(locationBox.x + locationBox.width + 8).toBeLessThanOrEqual(submitBox.x);
+    await location.press("Tab");
+    await expect(submit).toBeFocused();
+    await expect(locationControl).toHaveCSS("outline-style", "none");
+    await location.focus();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: `artifacts/marketplace-multiple-${width}.png` });
+  }
+  await lead.press("Space");
+  await expect(lead).toHaveAttribute("aria-pressed", "false");
+  await expect(apply).toHaveAttribute("aria-pressed", "true");
+  await all.click();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(apply).toHaveAttribute("aria-pressed", "false");
+  await expect(route("build")).toHaveCSS("opacity", "1");
+  await location.selectOption("");
+  await page.getByRole("button", { name: "Szukaj", exact: true }).click();
+  await expect(location).toHaveValue("");
+  await expect.poll(cardCategories).toEqual(["apply", "build", "lead"]);
 });
 
 test("desktop reset synchronizes search, category and facets with the URL", async ({ page }) => {
@@ -668,12 +775,84 @@ test("homepage surfaces and marketplace action type roles match the shared refer
   }
 });
 
+test("public hero action pairs share geometry, spacing and keyboard destinations", async ({
+  page,
+}) => {
+  for (const route of ["/", "/metodologia"]) {
+    await page.goto(`/#${route}`);
+    const pair = page.locator(".orbital-action-pair");
+    const actions = pair.getByRole("link");
+    await expect(actions).toHaveCount(2);
+    for (const width of [1280, 1100, 851, 850, 630, 600, 390, 320]) {
+      await page.setViewportSize({ width, height: 1000 });
+      const [first, second] = await Promise.all([
+        actions.nth(0).boundingBox(),
+        actions.nth(1).boundingBox(),
+      ]);
+      expect(first!.width).toBeCloseTo(second!.width, 1);
+      expect(first!.height).toBeCloseTo(second!.height, 1);
+      expect(first!.height).toBeGreaterThanOrEqual(56);
+      if (width > 850) {
+        expect(first!.y).toBeCloseTo(second!.y, 1);
+        expect(second!.x - first!.x - first!.width).toBeCloseTo(12, 1);
+      } else {
+        expect(first!.x).toBeCloseTo(second!.x, 1);
+        expect(second!.y - first!.y - first!.height).toBeCloseTo(12, 1);
+      }
+      expect(
+        await pair.evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          const text = element.previousElementSibling!.getBoundingClientRect();
+          return rect.top - text.bottom;
+        }),
+      ).toBeCloseTo(28, 1);
+      await expect(actions.first()).toHaveCSS("border-radius", "10px");
+      expect(
+        await actions.evaluateAll((links) =>
+          links.every((link) => {
+            const rect = link.getBoundingClientRect();
+            return (
+              rect.left >= 0 && rect.right <= innerWidth && link.scrollWidth <= link.clientWidth + 1
+            );
+          }),
+        ),
+      ).toBe(true);
+      if ([1280, 390].includes(width))
+        await page.locator(route === "/" ? ".orbital-home-heading" : ".about-hero").screenshot({
+          path: `artifacts/action-pair-${route === "/" ? "home" : "about"}-${width}.png`,
+        });
+    }
+    await actions.first().evaluate((link) => {
+      link.firstChild!.textContent =
+        "Zobacz wszystkie oferty pracy związane z rozwojem i wdrażaniem sztucznej inteligencji ";
+    });
+    for (const width of [1280, 320]) {
+      await page.setViewportSize({ width, height: 1000 });
+      const first = (await actions.first().boundingBox())!;
+      const second = (await actions.last().boundingBox())!;
+      expect(first.height).toBeGreaterThan(56);
+      expect(first.height).toBeCloseTo(second.height, 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+    }
+    await actions.first().focus();
+    await page.keyboard.press("Tab");
+    await expect(actions.last()).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(
+      route === "/" ? /#\/metodologia$/ : /audience=employer.*next=\/app\/oferty\/nowa/,
+    );
+  }
+});
+
 test("process sheet keeps notes across keyboard tabs and saves stage history with focus", async ({
   page,
 }) => {
+  await useLegacyScenario(page);
   await choose(page, "Karolina Wiśniewska");
   await page.goto("/#/app/kandydaci/application-example");
-  const note = page.getByLabel("Notatka rekrutacyjna (widoczna pracodawcy)");
+  const note = page.getByRole("textbox", { name: "Uzasadnienie", exact: true });
   await expect(
     page.locator(".record-meta").getByText("Match Score: 72%", { exact: true }),
   ).toBeVisible();
@@ -702,16 +881,18 @@ test("process sheet keeps notes across keyboard tabs and saves stage history wit
     /^\.?\/cv\/marek-nowak-cv-v1\.pdf$/,
   );
   await page.keyboard.press("Home");
+  await expect(page.getByRole("tab", { name: "Podsumowanie" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
   await expect(answer).toBeFocused();
   await expect(page.getByRole("tabpanel", { name: "Odpowiedź", exact: true })).toContainText(
-    "Przesłana aplikacja",
+    "Dlaczego pasujesz do tej roli?",
   );
   await expect(note).toHaveValue(text);
   await expect(preview).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Pobierz CV (PDF)", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "W przeglądzie", exact: true }).click();
   await expect(page.locator(".record-stage")).toBeFocused();
-  await expect(note).toHaveValue("");
+  await expect(note).toHaveValue(text);
   await expect(page.locator(".process-timeline")).toContainText(text);
   await page.reload();
   await expect(page.locator(".process-timeline")).toContainText(text);
@@ -731,6 +912,7 @@ test("process sheet keeps notes across keyboard tabs and saves stage history wit
 test("process sheet renders custom snapshots and long content on narrow screens", async ({
   page,
 }) => {
+  await useLegacyScenario(page);
   const state = initialState();
   state.activePersonId = "employer-brightlabs";
   const record = state.applications[0];
@@ -881,6 +1063,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
 test("candidate record shares snapshot tabs while excluding employer notes and managing withdrawal focus", async ({
   page,
 }) => {
+  await useLegacyScenario(page);
   const state = initialState();
   state.activePersonId = "candidate-marek";
   const record = state.applications[0];
@@ -944,6 +1127,7 @@ test("candidate record shares snapshot tabs while excluding employer notes and m
 test("candidate snapshot supports custom CV and long content at desktop and mobile widths", async ({
   page,
 }) => {
+  await useLegacyScenario(page);
   const state = initialState();
   state.activePersonId = "candidate-marek";
   const record = state.applications[0];
@@ -976,21 +1160,44 @@ const i02Route = "/#/app/kandydaci/application-i02";
 test("I02 criteria link to exact sources and keep an independent, durable note", async ({
   page,
 }) => {
+  await useLegacyScenario(page);
   await page.setViewportSize({ width: 1280, height: 1000 });
   await choose(page, "Karolina Wiśniewska");
   await page.getByRole("link", { name: "Kandydaci", exact: true }).click();
   const fictional = page.getByRole("link", {
     name: "Marek Nowak · Specjalista ds. automatyzacji obsługi klienta",
   });
-  await expect(fictional.locator("xpath=ancestor::article")).not.toContainText("Match Score");
+  await expect(fictional.locator("xpath=ancestor::article")).toContainText("Match Score: 72%");
   await fictional.click();
-  const review = page.getByRole("region", { name: "Przejrzyj doświadczenie z AI" });
+  await expect(page.getByRole("heading", { name: "Marek Nowak", exact: true })).toBeVisible();
+  const review = page.getByRole("region", { name: "Przegląd doświadczenia" });
   const trigger = page.getByRole("button", { name: "Przejrzyj doświadczenie z AI", exact: true });
   const rationale = page.getByRole("textbox", { name: "Uzasadnienie", exact: true });
   const step = page.getByRole("combobox", { name: "Kolejny krok", exact: true });
   const save = page.getByRole("button", { name: "Zapisz notatkę", exact: true });
-  await expect(page.getByText("Match Score", { exact: false })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Wymagania roli" })).toBeVisible();
+  await expect(page.getByText("Match Score: 72%", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("tabpanel", { name: "Podsumowanie" }).getByRole("listitem"),
+  ).toHaveCount(2);
+  const materials = page.getByRole("tablist", { name: "Przesłana aplikacja" });
+  const roleTab = materials.getByRole("tab", { name: "Opis stanowiska" });
+  const rolePanel = page.getByRole("tabpanel", { name: "Opis stanowiska" });
+  await expect(materials.getByRole("tab")).toHaveText([
+    "Podsumowanie",
+    "Odpowiedź",
+    "CV",
+    "Opis stanowiska",
+  ]);
+  await roleTab.click();
+  await expect(rolePanel).toContainText("Wspieraj wdrażanie automatyzacji");
+  await expect(rolePanel.getByRole("heading", { name: "Wymagania roli" })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(roleTab).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await roleTab.press("Home");
+  await expect(materials.getByRole("tab", { name: "Podsumowanie" })).toBeFocused();
+  await expect(rolePanel).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await expect(review).toBeHidden();
   await save.click();
@@ -1002,7 +1209,7 @@ test("I02 criteria link to exact sources and keep an independent, durable note",
   await expect(page.getByRole("alert")).toHaveText("Wpisz uzasadnienie od 1 do 1000 znaków.");
   await rationale.fill("Dopytać o metodę pomiaru.");
   await trigger.press("Enter");
-  await expect(review.getByRole("heading", { name: "Przejrzyj doświadczenie z AI" })).toBeFocused();
+  await expect(review.getByRole("button", { name: "Zwiń Przegląd doświadczenia" })).toBeFocused();
 
   const contribution = review.getByRole("tab", { name: "Własny wkład" });
   await contribution.focus();
@@ -1037,7 +1244,7 @@ test("I02 criteria link to exact sources and keep an independent, durable note",
   await expect(page.locator(".i02-project")).toHaveAttribute("open", "");
   await page.getByRole("button", { name: "Wróć do przeglądu" }).press("Enter");
   await expect(review.getByRole("button", { name: "Pokaż notatkę projektową" })).toBeFocused();
-  await review.getByRole("button", { name: "Zamknij" }).press("Enter");
+  await review.getByRole("button", { name: "Zwiń Przegląd doświadczenia" }).press("Enter");
   await expect(trigger).toBeFocused();
   await expect(rationale).toHaveValue("Dopytać o metodę pomiaru.");
   await save.click();
@@ -1099,13 +1306,14 @@ test("I02 notes are scoped to the active recruiter and employer application", as
   await expect(
     page.getByRole("heading", { name: "Specjalista ds. automatyzacji obsługi klienta" }),
   ).toBeVisible();
-  await expect(page.getByText("Fikcyjny przykład", { exact: true })).toBeVisible();
+  await expect(page.getByText("Fikcyjny przykład", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Zapytaj AI" })).toHaveCount(0);
   await expect(rationale).toHaveCount(0);
-  await expect(page.getByText("Match Score", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("Match Score: 72%", { exact: true })).toBeVisible();
 });
 
 test("static submissions and imported pending analyses never contact I02", async ({ page }) => {
+  await useLegacyScenario(page);
   const requests: string[] = [];
   await page.route("**/api/i02/**", (route) => {
     requests.push(route.request().method() + " " + route.request().url());
@@ -1121,7 +1329,7 @@ test("static submissions and imported pending analyses never contact I02", async
   await choose(page, "Karolina Wiśniewska");
   await page.goto("/#/app/kandydaci");
   await page.getByRole("link", { name: "Anna Kowalska", exact: true }).click();
-  const review = page.getByRole("region", { name: "Przejrzyj doświadczenie z AI" });
+  const review = page.getByRole("region", { name: "Przegląd doświadczenia" });
   await page.getByRole("button", { name: "Przejrzyj doświadczenie z AI", exact: true }).click();
   await expect(review).toContainText("Automatyczna analiza AI jest niedostępna.");
   await review.getByRole("button", { name: "Ponów analizę" }).click();
@@ -1421,11 +1629,154 @@ test("Orbital atlas preserves motion controls, category focus and viewport/dialo
   await expect(page.locator("[data-orbit-planet]")).toHaveCount(0);
 });
 
+test("About explains both audiences and keeps offer and employer entry paths", async ({ page }) => {
+  await page.goto("/#/metodologia");
+  const about = page.locator(".about-page");
+  await expect(about.getByRole("heading", { level: 1 })).toHaveText(
+    "Dobra praca z AI zaczyna się od konkretów.",
+  );
+  await expect(
+    about.getByRole("region", { name: "Znajdź miejsce dla swoich umiejętności." }),
+  ).toBeVisible();
+  await expect(
+    about.getByRole("region", { name: "Poznaj doświadczenie, które przyda się zespołowi." }),
+  ).toBeVisible();
+  await expect(about.locator(".orbital-static img")).toBeVisible();
+  await expect(about.locator("[data-orbit-planet]")).toHaveCount(0);
+  for (const width of [1280, 850, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    if (width !== 850)
+      await page.screenshot({ path: `artifacts/about-${width}.png`, fullPage: true });
+  }
+  expect((await new AxeBuilder({ page }).include(".about-page").analyze()).violations).toEqual([]);
+  await about.getByRole("link", { name: "Przeglądaj oferty", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#\/oferty$/);
+  await page.goto("/#/metodologia");
+  await about.getByRole("link", { name: "Oferty Apply", exact: true }).click();
+  await expect(page).toHaveURL(/category=apply/);
+  await expect(page.locator(".pp-job-card")).toHaveCount(2);
+  expect(
+    await page
+      .locator(".pp-job-card")
+      .evaluateAll((cards) =>
+        cards.every((card) => card.getAttribute("data-category") === "apply"),
+      ),
+  ).toBe(true);
+  await page.goto("/#/metodologia");
+  await about.getByRole("link", { name: "Poznaj panel rekrutera", exact: true }).click();
+  await expect(page).toHaveURL(/audience=employer/);
+  await page.getByRole("button", { name: "Wejdź jako Karolina Wiśniewska", exact: true }).click();
+  await expect(page).toHaveURL(/#\/app\/kandydaci$/);
+  await page.goto("/#/metodologia");
+  await about.getByRole("link", { name: "Dodaj ofertę", exact: true }).click();
+  await expect(page).toHaveURL(/#\/app\/oferty\/nowa$/);
+});
+
 test("company definition list is accessible after Orbital surface adaptation", async ({ page }) => {
   await page.goto("/#/firmy/northstar-health");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Northstar Health");
   const results = await new AxeBuilder({ page }).withRules(["definition-list", "dlitem"]).analyze();
   expect(results.violations).toEqual([]);
+});
+
+test("global header groups links and opens role-specific panels on public and workspace pages", async ({
+  page,
+}) => {
+  await page.goto("/#/oferty");
+  const nav = page.getByRole("navigation", { name: "Główna nawigacja" });
+  const primary = nav.locator(".site-primary-links");
+  const panels = nav.locator(".site-panel-links");
+  const toggle = nav.getByRole("button", { name: "Otwórz menu główne", exact: true });
+  const openHeader = async () => {
+    if (await toggle.isVisible()) await toggle.click();
+  };
+  await expect(primary.getByRole("link")).toHaveCount(3);
+  await expect(panels.getByRole("link")).toHaveText([
+    "Panel rekrutera",
+    "Panel aplikanta",
+    "Dodaj ofertę",
+  ]);
+  for (const width of [1280, 1100, 851, 850, 600, 599, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (width <= 850) {
+      await expect(panels).toBeHidden();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await openHeader();
+    }
+    const left = (await primary.boundingBox())!;
+    const right = (await panels.boundingBox())!;
+    if (width > 850) expect(right.x).toBeGreaterThan(left.x + left.width + 15);
+    else expect(right.y).toBeGreaterThanOrEqual(left.y + left.height + 11);
+    expect(
+      await nav.getByRole("link").evaluateAll((links) =>
+        links.every((link) => {
+          const rect = link.getBoundingClientRect();
+          return rect.left >= 0 && rect.right <= innerWidth;
+        }),
+      ),
+    ).toBe(true);
+    await nav.screenshot({ path: `artifacts/navigation-${width}.png` });
+    if (width <= 850) {
+      await panels.getByRole("link").last().press("Escape");
+      await expect(toggle).toBeFocused();
+      await expect(panels).toBeHidden();
+      await nav.screenshot({ path: `artifacts/navigation-collapsed-${width}.png` });
+    }
+  }
+  const applicant = nav.getByRole("link", { name: "Panel aplikanta", exact: true });
+  const recruiter = nav.getByRole("link", { name: "Panel rekrutera", exact: true });
+  await openHeader();
+  await applicant.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/audience=candidate/);
+  await expect(panels).toBeHidden();
+  await openHeader();
+  await expect(applicant).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByRole("button", { name: "Wejdź jako Karolina Wiśniewska", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Wejdź jako Anna Kowalska", exact: true }).click();
+  await expect(page).toHaveURL(/#\/app\/aplikacje$/);
+  await expect(nav).toBeVisible();
+  await openHeader();
+  await expect(applicant).toHaveAttribute("aria-current", "page");
+  await nav.getByRole("button", { name: "Zamknij menu główne", exact: true }).click();
+  await page.getByRole("button", { name: "Otwórz menu", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Panel użytkownika" })).toBeVisible();
+  const context = (await page.locator(".topbar").boundingBox())!;
+  expect((await page.locator(".sidebar").boundingBox())!.y).toBeGreaterThanOrEqual(
+    context.y + context.height,
+  );
+  await page.getByRole("button", { name: "Zamknij menu", exact: true }).press("Escape");
+  await expect(page.getByRole("navigation", { name: "Panel użytkownika" })).toBeHidden();
+  await openHeader();
+  await recruiter.click();
+  await expect(page).toHaveURL(/audience=employer/);
+  await expect(panels).toBeHidden();
+  await openHeader();
+  await expect(recruiter).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByRole("button", { name: "Wejdź jako Anna Kowalska", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Wejdź jako Karolina Wiśniewska", exact: true }).click();
+  await expect(page).toHaveURL(/#\/app\/oferty$/);
+  await expect(nav).toBeVisible();
+  await openHeader();
+  await nav.screenshot({ path: "artifacts/navigation-employer-320.png" });
+  await page.screenshot({ path: "artifacts/navigation-workspace-320.png", fullPage: true });
+  await nav.getByRole("link", { name: "Dodaj ofertę", exact: true }).click();
+  await expect(page).toHaveURL(/#\/app\/oferty\/nowa$/);
+  await expect(panels).toBeHidden();
+  await openHeader();
+  await nav.getByRole("link", { name: "Oferty", exact: true }).click();
+  await expect(page).toHaveURL(/#\/oferty$/);
+  await openHeader();
+  await nav.getByRole("link", { name: "O DoRoboty.ai", exact: true }).click();
+  await expect(page).toHaveURL(/#\/metodologia$/);
 });
 
 test("public add-offer action preserves its destination through persona selection", async ({

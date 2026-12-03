@@ -1,10 +1,11 @@
 import type { ReactNode, Ref } from "react";
+import { useLocation } from "react-router";
 import { BackLink } from "@/components/back-link";
 import { ProcessTimeline } from "@/components/process-timeline";
 import { RecordSheet } from "@/components/record-sheet";
 import { CvAttachment } from "./cv-attachment";
+import { SubmittedSummary } from "./submitted-summary";
 import { MatchScore } from "./match-score";
-import { isI02Application } from "./i02-example";
 import { stageLabels, type Application, type Stage } from "./model";
 
 type RecordEvent = { stage: Stage; at: string; note?: string };
@@ -24,7 +25,8 @@ export function ApplicationRecord({
   footer,
   answerContent,
   review,
-  reviewNote,
+  assistance,
+  roleContext,
   activeSection,
   onSectionChange,
 }: {
@@ -35,6 +37,7 @@ export function ApplicationRecord({
     | "companyId"
     | "candidateId"
     | "candidateName"
+    | "profileHeadline"
     | "jobTitle"
     | "stage"
     | "answer"
@@ -49,21 +52,22 @@ export function ApplicationRecord({
   children?: ReactNode;
   footer?: ReactNode;
   answerContent?: ReactNode;
+  roleContext?: ReactNode;
   review?: ReactNode;
-  reviewNote?: ReactNode;
+  assistance?: ReactNode;
   activeSection?: string;
   onSectionChange?: (value: string) => void;
 }) {
+  const { search } = useLocation();
   const candidate = audience === "candidate";
   const title = candidate ? application.jobTitle : application.candidateName;
   const context = candidate ? application.candidateName : application.jobTitle;
   const submitted = history[0];
-  const fictional = isI02Application(application);
   return (
     <article className="recruiting-record">
       <header className="recruiting-header">
         <nav aria-label="Ścieżka nawigacji" className="record-breadcrumb">
-          <BackLink to={candidate ? "/app/aplikacje" : "/app/kandydaci"}>
+          <BackLink to={candidate ? "/app/aplikacje" : `/app/kandydaci${search}`}>
             {candidate ? "Moje aplikacje" : "Kandydaci"}
           </BackLink>
           <span aria-hidden="true">/</span>
@@ -77,11 +81,7 @@ export function ApplicationRecord({
           <span className="record-stage" tabIndex={-1} ref={statusRef}>
             {stageLabels[application.stage]}
           </span>
-          {fictional ? (
-            <span className="record-fictional">Fikcyjny przykład</span>
-          ) : (
-            <MatchScore score={application.score} />
-          )}
+          <MatchScore score={application.score} />
           {submitted && (
             <span>
               Złożona:{" "}
@@ -91,10 +91,24 @@ export function ApplicationRecord({
         </div>
       </header>
       <div className="recruiting-layout">
-        {review}
         <RecordSheet
-          label={candidate ? "Twoja wysłana aplikacja" : "Materiały kandydata"}
+          label={candidate ? "Twoja wysłana aplikacja" : "Przesłana aplikacja"}
+          showHeading={!candidate}
           sections={[
+            ...(!candidate
+              ? [
+                  {
+                    value: "summary",
+                    label: "Podsumowanie",
+                    content: (
+                      <SubmittedSummary
+                        cv={application.cv}
+                        profileHeadline={application.profileHeadline}
+                      />
+                    ),
+                  },
+                ]
+              : []),
             {
               value: "answer",
               label: "Odpowiedź",
@@ -120,15 +134,28 @@ export function ApplicationRecord({
                 </>
               ),
             },
+            ...(!candidate
+              ? [{ value: "role", label: "Opis stanowiska", content: roleContext }]
+              : []),
           ]}
           footer={footer}
-          sideNote={reviewNote}
+          tools={
+            assistance ? (
+              <>
+                {assistance}
+                {review}
+              </>
+            ) : undefined
+          }
           activeSection={activeSection}
           onSectionChange={onSectionChange}
         >
           {children}
         </RecordSheet>
-        <aside className="recruiting-margin" aria-label="Historia i podsumowanie">
+        <aside
+          className="recruiting-margin"
+          aria-label={candidate ? "Historia i podsumowanie" : "Historia rekrutacji"}
+        >
           <section aria-labelledby="process-heading">
             <h2 id="process-heading">Historia procesu</h2>
             <ProcessTimeline
@@ -140,10 +167,12 @@ export function ApplicationRecord({
               }))}
             />
           </section>
-          <section className="record-summary" aria-labelledby="summary-heading">
-            <h2 id="summary-heading">Podsumowanie</h2>
-            <p>{application.summary}</p>
-          </section>
+          {candidate && (
+            <section className="record-summary" aria-labelledby="summary-heading">
+              <h2 id="summary-heading">Podsumowanie</h2>
+              <p>{application.summary}</p>
+            </section>
+          )}
         </aside>
       </div>
     </article>
