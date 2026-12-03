@@ -1,5 +1,6 @@
 /* Host reading-sheet and timeline recipes; the v1 reference kit stays immutable. */
 .record-sheet {
+  container: record-sheet / inline-size;
   min-width: 0;
   padding: 24px 28px;
   border: 1px solid var(--dr-divider);
@@ -338,25 +339,7 @@
   background: var(--gui-canvas);
 }
 
-/* I02 criteria review, sources, and independent recruiter note. */
-.record-fictional {
-  align-self: start;
-  border: 1px solid var(--gui-edge);
-  border-radius: 10px;
-  background: var(--gui-surface);
-  padding: 3px 10px;
-  font-size: 12px;
-}
-
-.recruiting-layout > .i02-review {
-  grid-area: review;
-}
-
-.recruiting-layout:has(> .i02-review:not([hidden])) {
-  grid-template-areas: "review review" "margin sheet";
-}
-
-.i02-review-header,
+/* I02 criteria review, sources, and unified recruiter decisions. */
 .i02-answer-heading,
 .i02-chat-heading,
 .i02-source-actions {
@@ -367,17 +350,45 @@
   gap: 10px;
 }
 
-.i02-review-header h2 {
-  margin: 4px 0 0;
+.record-sheet .i02-review-header {
+  margin: 0;
+}
+.i02-review-collapse[data-slot="button"] {
+  width: 100%;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px clamp(12px, 2vw, 20px);
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: var(--dr-paper);
+  text-align: start;
+  white-space: normal;
+  letter-spacing: normal;
+}
+.i02-review-identity {
+  display: grid;
+  gap: 3px;
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 650;
+}
+.i02-review-identity .record-caption {
+  font-weight: 400;
+}
+.i02-review-collapse-action {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  color: var(--dr-action);
+  font-size: 13px;
 }
 
 .i02-review-body {
   display: grid;
   grid-template-columns: minmax(150px, 0.32fr) minmax(0, 1fr);
   gap: 20px;
-  padding-top: 16px;
-  margin-top: 16px;
-  border-top: 1px solid var(--gui-neutral-4);
+  padding: clamp(12px, 2vw, 20px);
+  border-top: 1px solid var(--dr-divider);
 }
 
 .i02-review-tabs,
@@ -473,7 +484,6 @@
 }
 
 .i02-answer mark:focus,
-.i02-review-header h2:focus-visible,
 .i02-answer-heading h3:focus-visible,
 .i02-chat-heading h3:focus-visible,
 .i02-project summary:focus-visible {
@@ -495,21 +505,6 @@
   margin-top: 8px;
 }
 
-.record-materials .record-tabs {
-  grid-area: 1 / 1 / auto / -1;
-  margin-bottom: 0;
-}
-
-.record-materials > .record-reading {
-  grid-area: 2 / 1;
-}
-
-.record-side-note {
-  grid-area: 3 / 1;
-  min-width: 0;
-  padding-block-end: 20px;
-}
-
 .i02-note .native-select {
   width: 100%;
   min-width: 0;
@@ -520,26 +515,6 @@
 .i02-chat [role="status"]:empty,
 .i02-chat-log:empty {
   display: none;
-}
-
-.record-materials {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-
-@media (min-width: 1130px) {
-  .record-materials {
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-    column-gap: 20px;
-  }
-
-  .record-side-note {
-    grid-area: 2 / 2;
-    margin-top: 30px;
-    padding-inline-start: 20px;
-    border-inline-start: 1px solid var(--gui-neutral-4);
-  }
 }
 
 .i02-chat-log {
@@ -562,12 +537,6 @@
   font-weight: 600;
 }
 
-@media (max-width: 950px) {
-  .recruiting-layout:has(> .i02-review:not([hidden])) {
-    grid-template-areas: "review" "sheet" "margin";
-  }
-}
-
 @media (max-width: 600px) {
   .i02-review-body {
     grid-template-columns: minmax(0, 1fr);
@@ -582,5 +551,100 @@
     padding-inline: 8px;
     justify-content: center;
     text-align: center;
+  }
+}
+
+/* Recruiter assistance remains available while switching material tabs. */
+.record-tools {
+  padding-block: 24px;
+  border-top: 1px solid var(--dr-divider);
+}
+.recruiter-assistance {
+  display: grid;
+  gap: 12px;
+}
+.recruiter-assistance h2 {
+  margin: 0;
+}
+.recruiter-assistance-actions p {
+  color: var(--gui-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.recruiter-assistance-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-block: 6px;
+}
+.recruiter-assistance-actions > div {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.recruiter-assistance-actions [data-slot="button"] {
+  width: 100%;
+  min-height: 44px;
+  white-space: normal;
+}
+.recruiter-assistance-actions [aria-expanded="true"] .recruiter-assistance-chevron {
+  transform: rotate(180deg);
+}
+.record-tools > .i02-review {
+  margin-top: 16px;
+  border: 1px solid var(--dr-divider);
+}
+.recruiter-decision {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 22px;
+  border-top: 1px solid var(--gui-neutral-4);
+}
+.i02-chat-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 700px) {
+  .recruiter-assistance-actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+.submitted-highlights,
+.record-role-context ul {
+  list-style: disc;
+  padding-inline-start: 1.25em;
+}
+.submitted-highlights {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.record-reading p + .submitted-highlights {
+  margin-top: 12px;
+}
+.record-role-context {
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+}
+.record-role-context [data-job-description] + h3 {
+  margin-top: 24px;
+}
+@container record-sheet (max-width: 460px) {
+  .record-tabs:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+  }
+}
+@media (max-width: 600px) {
+  .record-tabs {
+    gap: 2px;
+  }
+  .record-tabs .record-tab {
+    padding-inline: 8px;
   }
 }

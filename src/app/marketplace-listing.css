@@ -94,18 +94,9 @@
   text-align: center;
 }
 .orbital-search-intro {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
   margin-block: 0 12px;
   color: var(--dr-text-muted);
   font-size: 11px;
-}
-.orbital-search-intro > span:first-child {
-  font: 600 9px/1.4 var(--font-code);
-  letter-spacing: 0.055em;
-  text-transform: uppercase;
 }
 .orbital-main-facets {
   display: grid;
@@ -179,29 +170,6 @@
   border: 1px solid var(--dr-divider);
   border-radius: 22px;
 }
-.pp-results-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.pp-sort-label {
-  font-size: 11px;
-  color: var(--dr-text-muted);
-  margin-right: 8px;
-}
-.pp-view-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 7px 12px;
-  border: 1px solid var(--dr-divider);
-  border-radius: 22px;
-  font-size: 11px;
-}
-.pp-view-link[aria-current="page"] {
-  background: var(--dr-selected);
-  color: white;
-}
 .orbital-extra-filters > summary {
   width: fit-content;
   min-height: 38px;
@@ -269,12 +237,9 @@
     padding-block: 6px;
   }
   .orbital-search-intro {
-    font-size: 9px;
+    font-size: 11px;
     margin-top: 0;
     margin-bottom: 10px;
-  }
-  .orbital-search-intro > span:first-child {
-    font-size: 8px;
   }
   .pp-results-heading {
     flex-wrap: wrap;
@@ -284,13 +249,6 @@
   .pp-results-title h2 {
     font-size: 24px;
   }
-  .pp-results-controls {
-    width: 100%;
-    justify-content: flex-end;
-  }
-  .pp-sort-label {
-    margin-right: auto;
-  }
   .orbital-facet button {
     font-size: 11px;
   }
@@ -298,9 +256,6 @@
 @media (max-width: 360px) {
   .pp-intro-copy h1 {
     font-size: 30px;
-  }
-  .orbital-search-intro > span:last-child {
-    display: none;
   }
 }
 .orbital-art .motion-note {

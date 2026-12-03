@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { usePrototype } from "./store";
@@ -21,6 +21,7 @@ export function SettingsPage() {
   const [raw, setRaw] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const importInput = useRef<HTMLInputElement>(null);
   async function readFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -62,16 +63,17 @@ export function SettingsPage() {
           >
             Eksportuj dane
           </Button>
-          <Button variant="outline" render={<label />}>
+          <Button variant="outline" onClick={() => importInput.current?.click()}>
             Importuj dane
-            <input
-              className="sr-only"
-              type="file"
-              accept="application/json,.json"
-              aria-label="Importuj plik scenariusza"
-              onChange={readFile}
-            />
           </Button>
+          <input
+            ref={importInput}
+            hidden
+            type="file"
+            accept="application/json,.json"
+            aria-label="Importuj plik scenariusza"
+            onChange={readFile}
+          />
           {original !== null && (
             <Button
               variant="outline"

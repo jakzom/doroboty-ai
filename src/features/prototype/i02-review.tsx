@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { Tabs } from "@base-ui/react/tabs";
 import { Button } from "@/components/ui/button";
 import { JobDescription } from "@/features/jobs/job-description";
@@ -26,9 +27,12 @@ export function useI02Review(
   currentRoleDescription: string | undefined,
   requestAnalysis: () => void,
 ) {
-  const [tab, setTab] = useState("answer");
+  const [tab, setTab] = useState("summary");
   const [reviewTab, setReviewTab] = useState("contribution");
-  const [openedBy, setOpenedBy] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const chatSelected = reviewTab === "chat";
+  const activeTrigger = chatSelected ? chatTriggerId : explanationTriggerId;
+  const panelTitle = chatSelected ? "Czat o aplikacji" : "Przegląd doświadczenia";
   const [source, setSource] = useState<Source | null>(null);
   const [focus, setFocus] = useState<{ id: string; project?: boolean } | null>(null);
   const [question, setQuestion] = useState("");
@@ -55,16 +59,15 @@ export function useI02Review(
   }, [focus]);
 
   function openReview(triggerId: string) {
-    setOpenedBy(triggerId);
+    setOpen(true);
     setReviewTab(triggerId === chatTriggerId ? "chat" : criteria[0].id);
     setSource(null);
-    setFocus({ id: `${reviewId}-heading` });
+    setFocus({ id: `${reviewId}-collapse` });
   }
   function closeReview() {
-    setOpenedBy(null);
-    setTab("answer");
+    setOpen(false);
     setSource(null);
-    setFocus({ id: openedBy ?? explanationTriggerId });
+    setFocus({ id: activeTrigger });
   }
   function viewSource(next: Source) {
     setSource(next);
@@ -80,46 +83,87 @@ export function useI02Review(
     setSource(null);
   }
 
+  const assistance = (
+    <section className="recruiter-assistance" aria-labelledby="recruiter-assistance-heading">
+      <h2 id="recruiter-assistance-heading">Wsparcie rekrutera</h2>
+      <div className="recruiter-assistance-actions">
+        {[
+          {
+            id: explanationTriggerId,
+            label: reviewLabel,
+            description: "Sprawdź, co kandydat zrobił sam i jakie uzyskał efekty.",
+          },
+          {
+            id: chatTriggerId,
+            label: "Zapytaj AI",
+            description: "Dopytaj o szczegóły z CV lub odpowiedzi kandydata.",
+          },
+        ].map(({ id, label, description }) => (
+          <div key={id}>
+            <Button
+              id={id}
+              aria-controls={reviewId}
+              aria-expanded={open && activeTrigger === id}
+              aria-describedby={`${id}-help`}
+              variant={id === explanationTriggerId ? "default" : "outline"}
+              onClick={() => (open && activeTrigger === id ? closeReview() : openReview(id))}
+            >
+              {label}
+              <ChevronDown className="recruiter-assistance-chevron" aria-hidden="true" />
+            </Button>
+            <p id={`${id}-help`}>{description}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
   const answerContent = (
     <I02Answer
       answer={application.answer}
       prepared={prepared}
-      roleDescription={roleDescription}
-      openedBy={openedBy}
       source={source}
-      onOpen={openReview}
-      onClose={closeReview}
       onReturn={returnToReview}
     />
   );
   const review = (
     <section
       id={reviewId}
-      className="record-sheet i02-review"
+      className="i02-review"
       aria-labelledby={`${reviewId}-heading`}
-      hidden={!openedBy}
+      hidden={!open}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented) closeReview();
       }}
     >
-      <header className="i02-review-header">
-        <div>
-          <p className="record-caption">
-            {reviewTab === "chat"
-              ? "Prototyp · odpowiedzi AI na podstawie źródeł"
-              : prepared
-                ? "Prototyp · objaśnienie przygotowane ręcznie"
-                : "Prototyp · automatyczna analiza źródeł"}
-          </p>
-          <h2 id={`${reviewId}-heading`} tabIndex={-1}>
-            {reviewLabel}
-          </h2>
-        </div>
-        <Button variant="outline" size="sm" onClick={closeReview}>
-          Zamknij
+      <h2 className="i02-review-header">
+        <Button
+          id={`${reviewId}-collapse`}
+          className="i02-review-collapse"
+          variant="ghost"
+          aria-controls={`${reviewId}-body`}
+          aria-expanded={open}
+          aria-labelledby={`${reviewId}-collapse-label ${reviewId}-heading`}
+          aria-describedby={`${reviewId}-source`}
+          onClick={closeReview}
+        >
+          <span className="i02-review-identity">
+            <span id={`${reviewId}-heading`}>{panelTitle}</span>
+            <span id={`${reviewId}-source`} className="record-caption">
+              {chatSelected
+                ? "Odpowiedzi AI na podstawie źródeł"
+                : prepared
+                  ? "Przykład opracowany ręcznie"
+                  : "Analiza AI na podstawie źródeł"}
+            </span>
+          </span>
+          <span className="i02-review-collapse-action">
+            <span id={`${reviewId}-collapse-label`}>Zwiń</span>
+            <ChevronUp aria-hidden="true" />
+          </span>
         </Button>
-      </header>
+      </h2>
       <Tabs.Root
+        id={`${reviewId}-body`}
         className="i02-review-body"
         value={reviewTab}
         orientation="vertical"
@@ -208,7 +252,7 @@ export function useI02Review(
                     size="sm"
                     onClick={() => {
                       requestAnalysis();
-                      setFocus({ id: `${reviewId}-heading` });
+                      setFocus({ id: `${reviewId}-collapse` });
                     }}
                   >
                     Ponów analizę
@@ -240,7 +284,7 @@ export function useI02Review(
           ))}
         <Tabs.Panel value="chat" className="i02-review-pane" keepMounted>
           <I02Chat
-            active={Boolean(openedBy) && reviewTab === "chat"}
+            active={open && chatSelected}
             applicationId={application.id}
             materials={materials}
             question={question}
@@ -251,7 +295,30 @@ export function useI02Review(
       </Tabs.Root>
     </section>
   );
-  return { answerContent, review, activeSection: tab, onSectionChange: setTab };
+  const roleContext = (
+    <div className="record-role-context">
+      {roleDescription && <JobDescription description={roleDescription} />}
+      {!roleDescription && !prepared && <p>Brak zapisanego opisu stanowiska dla tej aplikacji.</p>}
+      {prepared && (
+        <>
+          <h3>Wymagania roli</h3>
+          <ul>
+            {i02Example.criteria.map((criterion) => (
+              <li key={criterion.id}>{criterion.requirement}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+  return {
+    assistance,
+    answerContent,
+    review,
+    roleContext,
+    activeSection: tab,
+    onSectionChange: setTab,
+  };
 }
 
 function I02AnalysisReading({
@@ -263,13 +330,11 @@ function I02AnalysisReading({
 }) {
   return (
     <>
-      <p>
-        <strong>Wymaganie.</strong>{" "}
-        {requirement ??
-          (requirement === undefined
-            ? "W zapisanej analizie nie ustalono wymagania dla tego kryterium."
-            : "Nie udało się wskazać konkretnego wymagania w opisie stanowiska.")}
-      </p>
+      {requirement && (
+        <p>
+          <strong>Wymaganie z oferty.</strong> „{requirement}”
+        </p>
+      )}
       {claims.length ? (
         <I02Claims claims={claims} sources={sources} label="Co wynika." />
       ) : (
@@ -288,56 +353,20 @@ function I02AnalysisReading({
 function I02Answer({
   answer,
   prepared,
-  roleDescription,
-  openedBy,
   source,
-  onOpen,
-  onClose,
   onReturn,
 }: {
   answer: string;
   prepared: boolean;
-  roleDescription?: string;
-  openedBy: string | null;
   source: Source | null;
-  onOpen: (triggerId: string) => void;
-  onClose: () => void;
   onReturn: () => void;
 }) {
   return (
     <div className="i02-answer">
-      {prepared && (
-        <>
-          <h3>Wymagania roli</h3>
-          <ul>
-            {i02Example.criteria.map((criterion) => (
-              <li key={criterion.id}>{criterion.requirement}</li>
-            ))}
-          </ul>
-        </>
-      )}
       <div className="i02-answer-heading">
         <h3 id={answerHeadingId} tabIndex={-1}>
-          Przesłana aplikacja
+          Dlaczego pasujesz do tej roli?
         </h3>
-        <div className="i02-source-actions">
-          {[
-            { id: explanationTriggerId, label: reviewLabel },
-            { id: chatTriggerId, label: "Zapytaj AI" },
-          ].map(({ id, label }) => (
-            <Button
-              key={id}
-              id={id}
-              aria-controls={reviewId}
-              aria-expanded={openedBy === id}
-              variant="outline"
-              size="sm"
-              onClick={() => (openedBy === id ? onClose() : onOpen(id))}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
       </div>
       {answer.split("\n\n").map((paragraph, index) => {
         const quote = source && !source.project ? source.criterion.quote : null;
@@ -370,12 +399,6 @@ function I02Answer({
               Wróć do przeglądu
             </Button>
           )}
-        </details>
-      )}
-      {!prepared && roleDescription && (
-        <details className="i02-project">
-          <summary>Opis stanowiska</summary>
-          <JobDescription description={roleDescription} />
         </details>
       )}
     </div>

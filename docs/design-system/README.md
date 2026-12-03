@@ -25,7 +25,7 @@ The server opens http://127.0.0.1:8952/orbital/styl.html. The complete listing, 
 - Controls 10px, panels 14px, capsule facets. Containers min(1190px, 100% − 80px), wide min(1250px, 100% − 112px), then 42/36/28px total gutters at 920/630/360px.
 - Listing: spacious entry/atlas, separate search, category → location → work mode, advanced filters, results. Reuse the same compact job row everywhere. Pay remains a plain fact with currency/period/agreement and explicit missing data.
 - Offer: identity, full Inter title and facts; reading alongside sticky terms/actions; at <=700px terms/actions precede reading. Editorial pages use the supplied static atlas. Workflow forms and records use quiet panels.
-- Shared public navigation: logo, Oferty, O DoRoboty.ai, Panel rekrutera, Dodaj ofertę. All links remain available on mobile; the host retains persona/account actions.
+- Shared global navigation on public and workspace routes: logo, Oferty and O DoRoboty.ai on the left; Panel rekrutera, Panel aplikanta and Dodaj ofertę on the right. At 850px and below, a labeled Menu toggle reveals the links below the logo row. Role-specific entry actions open the appropriate persona picker.
 
 ## React boundaries
 

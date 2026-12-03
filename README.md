@@ -38,6 +38,8 @@ In a fresh scenario, select Karolina Wiśniewska and open [the fictional I02 app
 
 Enable the optional chat by setting `I02_OPENAI_API_KEY` in the server environment or a gitignored `.env.local`, then restart `npm run dev`. The default model is `gpt-5-mini`; `I02_OPENAI_MODEL` can select another model that supports structured outputs. See the [official OpenAI documentation](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses).
 
+For a linked Git worktree, you can link its ignored `.env.development.local` to the project’s existing server-side `.env.local` and start it with the usual `npm run dev`. This keeps a single copy of the local credentials.
+
 With a key configured, submitting a new application starts analysis in the background. The employer can read the saved explanation and ask follow-up questions. Older applications are queued when the employer first opens them. The prepared I02 example uses its curated sources. Analysis and chat share the submitted answer, CV and role context with OpenAI. Chat also sends the question and up to three recent exchanges. Use synthetic materials and questions only. Source reading, recruiter notes and other prototype flows work in the static build and without a key. Portable static builds do not contact the I02 endpoints. AI requests time out after 50 seconds in the browser. A failed analysis can be retried, and a failed chat keeps the question and note.
 
 ### Optional public Vercel AI

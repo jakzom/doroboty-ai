@@ -38,7 +38,7 @@ export function getI02Sources(materials?: I02Materials) {
       label: rest ? "Odpowiedź kandydata · akapit 1" : "Odpowiedź kandydata",
       text: first,
     },
-    cv: { label: "CV z momentu aplikowania", text: cv },
+    cv: { label: "Treść CV", text: cv },
   };
   if (rest) sources["answer-second"] = { label: "Odpowiedź kandydata · dalsza część", text: rest };
   if (materials) {

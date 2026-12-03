@@ -1,11 +1,9 @@
 import { Link } from "react-router";
 import { ArrowRight } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { JobCard } from "@/features/jobs/job-card";
 import { usePrototype } from "./store";
 import { publishedJobs } from "./model";
-import { cn } from "@/lib/utils";
 
 import { OrbitalArt } from "@/components/orbital-art";
 
@@ -36,23 +34,20 @@ export default function HomePage() {
       <section className="home-intro">
         <div className="orbital-container orbital-home-heading">
           <div>
-            <Badge variant="secondary" className="px-3 py-1 text-xs">
-              Dobra robota. Z AI w środku.
-            </Badge>
-            <h1 className="mt-6 max-w-4xl text-5xl leading-[var(--gui-leading-xxl)] font-semibold tracking-[var(--gui-tracking-xs)] sm:text-6xl lg:text-7xl">
-              Praca dla ludzi, którzy dowożą z AI.
+            <h1 className="max-w-4xl text-5xl leading-[var(--gui-leading-xxl)] font-semibold tracking-[var(--gui-tracking-xs)] sm:text-6xl lg:text-7xl">
+              Znajdź swoje miejsce w świecie AI.
             </h1>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
-              Wyselekcjonowane role, w których AI jest częścią odpowiedzialności, decyzji i wyniku
-              pracy — nie dopiskiem w employer brandingu.
+              Twórz rozwiązania, wykorzystuj AI lub prowadź zmianę. Znajdź rolę dla siebie albo
+              osobę do swojego zespołu.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="orbital-action-pair">
               <Link to="/oferty" className={buttonVariants({ size: "lg" })}>
-                Zobacz oferty <ArrowRight />
+                Zobacz oferty <ArrowRight aria-hidden="true" />
               </Link>
               <Link
                 to="/metodologia"
-                className={cn(buttonVariants({ size: "lg", variant: "outline" }))}
+                className={buttonVariants({ size: "lg", variant: "outline" })}
               >
                 Jak wybieramy role
               </Link>

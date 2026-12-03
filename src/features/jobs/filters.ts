@@ -16,7 +16,17 @@ const first = (value: string | string[] | undefined) =>
 const optional = (value: string | string[] | undefined) => first(value) || undefined;
 
 const filterSchema = z.object({
-  category: z.enum(jobCategories).optional(),
+  category: z.preprocess(
+    (value) => (typeof value === "string" ? value.split(",") : value),
+    z
+      .array(z.enum(jobCategories))
+      .transform((selected) =>
+        selected.length
+          ? jobCategories.filter((category) => selected.includes(category))
+          : undefined,
+      )
+      .optional(),
+  ),
   function: z.enum(jobFunctions).optional(),
   remote: z.enum(remoteStatuses).optional(),
   seniority: z.enum(seniorityLevels).optional(),
@@ -28,7 +38,7 @@ const filterSchema = z.object({
 
 export function parseJobFilters(params: SearchParams): JobFilters {
   const result = filterSchema.safeParse({
-    category: optional(params.category),
+    category: params.category || undefined,
     function: optional(params.function),
     remote: optional(params.remote),
     seniority: optional(params.seniority),
@@ -48,7 +58,7 @@ export function filterJobs(items: JobWithCompany[], filters: JobFilters) {
 
   return items.filter((job) => {
     if (job.publicationStatus !== "published") return false;
-    if (filters.category && job.category !== filters.category) return false;
+    if (filters.category?.length && !filters.category.includes(job.category)) return false;
     if (filters.function && job.function !== filters.function) return false;
     if (filters.remote && job.remoteStatus !== filters.remote) return false;
     if (filters.seniority && job.seniority !== filters.seniority) return false;
@@ -69,7 +79,7 @@ export function filterJobs(items: JobWithCompany[], filters: JobFilters) {
 
 export function hasIndexableFilters(filters: JobFilters) {
   return Boolean(
-    filters.category ||
+    filters.category?.length ||
     filters.function ||
     filters.remote ||
     filters.seniority ||

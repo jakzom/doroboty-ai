@@ -20,7 +20,7 @@ export function paginateJobs<T>(jobs: T[], requestedPage: number) {
   };
 }
 
-export function jobListingHref(filters: JobFilters, page = 1, view: "list" | "map" = "list") {
+export function jobListingHref(filters: JobFilters, page = 1) {
   const query = new URLSearchParams();
   for (const key of [
     "query",
@@ -31,10 +31,11 @@ export function jobListingHref(filters: JobFilters, page = 1, view: "list" | "ma
     "contract",
     "location",
   ] as const) {
-    if (filters[key]) query.set(key, filters[key]);
+    const value = filters[key];
+    const text = typeof value === "string" ? value : value?.join(",");
+    if (text) query.set(key, text);
   }
-  if (view === "map") query.set("view", "map");
-  else if (page > 1) query.set("page", String(page));
+  if (page > 1) query.set("page", String(page));
   return query.size ? `/oferty?${query}` : "/oferty";
 }
 

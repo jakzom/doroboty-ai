@@ -6,28 +6,29 @@ type RecordSection = { value: string; label: string; content: ReactNode };
 
 export function RecordSheet({
   label,
+  showHeading = false,
   sections,
   attachment,
   children,
   footer,
-  sideNote,
+  tools,
   activeSection,
   onSectionChange,
 }: {
   label: string;
+  showHeading?: boolean;
   sections: RecordSection[];
   attachment?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
-  sideNote?: ReactNode;
+  tools?: ReactNode;
   activeSection?: string;
   onSectionChange?: (value: string) => void;
 }) {
   return (
     <section className="record-sheet" aria-label={label}>
-      <h2 className="sr-only">{label}</h2>
+      <h2 className={showHeading ? undefined : "sr-only"}>{label}</h2>
       <Tabs.Root
-        className={sideNote ? "record-materials" : undefined}
         defaultValue={sections[0]?.value}
         value={activeSection}
         onValueChange={onSectionChange ? (value) => onSectionChange(String(value)) : undefined}
@@ -50,8 +51,8 @@ export function RecordSheet({
             {section.content}
           </Tabs.Panel>
         ))}
-        {sideNote && <div className="record-side-note">{sideNote}</div>}
       </Tabs.Root>
+      {tools && <div className="record-tools">{tools}</div>}
       {children && <div className="record-section">{children}</div>}
       {footer && <footer className="record-footer">{footer}</footer>}
     </section>

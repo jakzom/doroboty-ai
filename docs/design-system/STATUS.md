@@ -1,5 +1,9 @@
 # Design-system integration status
 
+## Current UI consistency review — December 3, 2026
+
+Reviewed public pages, both role workspaces, utility screens and open AI states against current host APIs at desktop/mobile widths. Fixed destructive-action contrast and native keyboard activation of the settings import control; current verification passed 75 unit tests and 73 browser journeys. The global header/disclosure, equal hero action pairs, multi-select listing filters and record/AI composition follow the user's later approved changes documented in HOST-COMPONENTS.md and RECORDS.md. The installed personal UI skill now distinguishes this React host from historical HTML guidance. Detailed scope, recommendations and validation are recorded in `docs/tasks/ui-consistency-review.md` in the development repository. Smaller interactive listing labels and long-form privacy reading width remain refinement recommendations. This is current sampled evidence, not closure of every older finding or a publication/readiness approval. In particular, do not restore deliberately removed prototype/footer content from historical NH-05 notes.
+
 ## Stage 2 — Orbital B.02, November 20, 2026
 
 The user explicitly approved migration to Orbital B.02 v1.2. Active authority and host recipes are in README.md, IMPLEMENTATION.md and VERIFICATION.md. The 52 imported source files and both runtime fonts are checked by verify-orbital.mjs; the previous67-file kit remains byte-identical. Current execution evidence belongs to `docs/tasks/orbital-b02-stage-2.md`. Stage3 readiness reassessment is separately gated by user approval.

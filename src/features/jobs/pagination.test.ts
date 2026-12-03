@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { jobListingHref, paginateJobs, paginationNumbers } from "@/features/jobs/pagination";
+import { parseJobFilters } from "@/features/jobs/filters";
 
 describe("job listing pagination", () => {
   const jobs = Array.from({ length: 106 }, (_, index) => index + 1);
@@ -28,7 +29,7 @@ describe("job listing pagination", () => {
     const filters = {
       page: 3,
       query: "AI & data",
-      category: "build",
+      category: ["build"],
       function: "data",
       remote: "hybrid",
       seniority: "senior",
@@ -36,16 +37,24 @@ describe("job listing pagination", () => {
       location: "Łódź",
     } as const;
     const href = new URL(jobListingHref(filters, 2), "https://example.invalid");
-    expect(Object.fromEntries(href.searchParams)).toEqual({ ...filters, page: "2" });
+    expect(Object.fromEntries(href.searchParams)).toEqual({
+      ...filters,
+      category: "build",
+      page: "2",
+    });
     expect(
       new URL(jobListingHref(filters), "https://example.invalid").searchParams.has("page"),
     ).toBe(false);
     expect(jobListingHref({ page: 6 })).toBe("/oferty");
+    expect(jobListingHref({ page: 1, category: [] })).toBe("/oferty");
   });
-  it("drops page when switching to the full filtered map", () => {
-    expect(jobListingHref({ page: 4, category: "lead" }, 4, "map")).toBe(
-      "/oferty?category=lead&view=map",
-    );
+  it("preserves multiple categories when paging", () => {
+    const filters = parseJobFilters({ category: "build,apply", location: "Warszawa" });
+    const url = new URL(jobListingHref(filters, 2), "https://example.invalid");
+    expect(parseJobFilters(Object.fromEntries(url.searchParams))).toEqual({
+      ...filters,
+      page: 2,
+    });
   });
   it("keeps page numbers compact with current page and both endpoints", () => {
     expect(paginationNumbers(2, 6)).toEqual([1, 2, 3, 4, 5, 6]);
